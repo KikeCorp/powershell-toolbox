@@ -42,3 +42,20 @@ A CSV file containing:
 - UserPrincipalName
 - PrimarySmtpAddress
 - RecipientTypeDetails
+
+### [Audit-EmailAuthentication](./Audit-EmailAuthentication/)
+
+Read-only inventory of accepted domains, SPF, DKIM and direct DMARC DNS records, including DKIM key sizes and expected rotation state. Generates an HTML dashboard and two CSV files.
+
+- **Version:** `1.0.0-rc.1`
+- **Requirements:** Windows PowerShell 5.1 or PowerShell 7 on Windows, DnsClient and an authenticated Exchange Online session with appropriate read permissions.
+- **Validation:** 37 offline assertions passed; pilot audit completed on 8 December 2026 (three custom domains, six DNS RSA key sizes matching tenant declarations, three pending rotations).
+- **Documentation:** [README](./Audit-EmailAuthentication/README.md) · [Changelog](./Audit-EmailAuthentication/CHANGELOG.md) · [Regression tests](./Audit-EmailAuthentication/tests/)
+
+```powershell
+Connect-ExchangeOnline
+Set-Location .\Audit-EmailAuthentication
+.\Audit-EmailAuthentication.ps1
+```
+
+This tool does not modify Exchange Online or DNS settings and does not certify message authentication or compliance.
