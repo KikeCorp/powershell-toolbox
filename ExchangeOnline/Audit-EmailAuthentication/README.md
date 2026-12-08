@@ -2,7 +2,7 @@
 
 Read-only PowerShell inventory of Exchange Online accepted domains, SPF, DKIM and direct DMARC DNS records, with a tenant-wide DKIM key lifecycle dashboard.
 
-**Version:** `1.0.0-rc.1` (release candidate). The initial audit was run against a real Microsoft 365 tenant on 8 December 2026. The updated logic and offline regression suite need to be executed before the stable release. Do not treat the tool as a compliance certification.
+**Version:** `1.0.0-rc.1` (release candidate). On 8 December 2026, all 37 offline assertions passed and this release candidate was executed against a real Microsoft 365 tenant. The pilot covered three custom domains and five DKIM configurations, including three pending rotations and six observed RSA key sizes matching the tenant declarations. Post-switch mail authentication remains to be verified. Do not treat the tool as a compliance certification.
 
 ## Features
 
@@ -102,7 +102,7 @@ From the script folder:
 .\tests\Test-AuditEmailAuthentication.ps1
 ```
 
-The suite parses the script, checks RSA DER fixtures (generated test public keys only), historical/pending/unknown rotation metadata, missing active and inactive keys, size mismatch and Microsoft-managed scope. A mocked Exchange/DNS run also checks the CSV and HTML outputs. It does not need a real tenant or DNS. The suite is supplied but has not yet been executed in PowerShell in the authoring environment.
+The suite parses the script, checks RSA DER fixtures (generated test public keys only), historical/pending/unknown rotation metadata, missing active and inactive keys, size mismatch and Microsoft-managed scope. A mocked Exchange/DNS run also checks the CSV and HTML outputs. It does not need a real tenant or DNS. All 37 assertions passed in the maintainer’s Windows PowerShell environment on 8 December 2026. This is a pilot validation, not a guarantee of behavior in every tenant.
 
 ## Known limitations
 

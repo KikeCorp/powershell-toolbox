@@ -2,7 +2,7 @@
 
 ## [1.0.0-rc.1] — 2026-12-08
 
-First public release candidate, not yet validated on a real tenant in this version.
+First public release candidate, tested on a pilot Microsoft 365 tenant.
 
 ### Added
 
@@ -28,5 +28,7 @@ First public release candidate, not yet validated on a real tenant in this versi
 ### Validation
 
 - Initial audit version executed on a real tenant on 8 December 2026; inactive key absence and subsequent DNS publication after rotation observed.
-- Release candidate still needs PowerShell offline regression execution, tenant re-test and final review.
+- All 37 offline assertions passed on 8 December 2026, including mocked HTML and CSV generation.
+- Release candidate executed on a real tenant: three custom domains, five DKIM configurations, six matching declared/observed RSA key sizes and three correctly identified pending rotations.
+- Post-switch message validation, visual report review and stable release review remain pending.
 - No stable `v1.0.0` tag yet.
