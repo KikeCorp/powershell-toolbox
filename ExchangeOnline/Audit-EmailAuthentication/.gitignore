@@ -1,1 +1,6 @@
-
+EmailAuthentication-Audit/
+Audit-Messagerie/
+EmailAuthentication-*.csv
+EmailAuthentication-*.html
+DKIM-KeyInventory-*.csv
+*.log
