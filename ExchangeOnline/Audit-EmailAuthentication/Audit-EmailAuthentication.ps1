@@ -2,12 +2,197 @@
 #Requires -Modules ExchangeOnlineManagement
 <#
 .SYNOPSIS
-  Read-only inventory of SPF, Microsoft 365 DKIM and direct DMARC DNS records.
-  Version: 1.0.0-rc.1
+    Audits SPF, DKIM and DMARC configurations in Microsoft 365.
+
 .DESCRIPTION
-  Requires an existing Exchange Online connection and Windows Resolve-DnsName.
-  Includes DKIM lifecycle inventory and RSA public-key size inspection.
-  Does not evaluate SPF recursively, DMARC inheritance or actual message alignment.
+    Audit-EmailAuthentication is a read-only PowerShell tool designed
+    to assess email authentication configurations in Exchange Online
+    and compare tenant settings with publicly available DNS records.
+
+    The script automatically retrieves accepted domains and performs
+    authentication configuration checks using a configurable DNS resolver.
+
+    SPF assessment includes:
+        - SPF record discovery.
+        - Duplicate SPF record detection.
+        - Identification of the all mechanism.
+        - Detection of the Microsoft 365 SPF include.
+        - Counting of top-level DNS lookup mechanisms.
+
+    DKIM assessment includes:
+        - Exchange Online DKIM configuration inventory.
+        - DKIM activation and configuration status.
+        - Comparison of expected and published CNAME records.
+        - Public key availability checks.
+        - RSA public key structure inspection.
+        - Measurement of public RSA key sizes from DNS.
+        - Comparison of declared and observed key sizes.
+        - Expected active and inactive selector identification.
+        - Pending key rotation detection.
+        - Scheduled rotation date reporting.
+        - Tenant-reported key creation date and age.
+        - Recommendations for migration to 2048-bit RSA keys.
+        - Inventory of Microsoft-managed onmicrosoft.com domains.
+
+    DMARC assessment includes:
+        - Direct DMARC record discovery.
+        - Published policy identification.
+        - Subdomain and nonexistent domain policies.
+        - SPF and DKIM alignment settings.
+        - Aggregate report destinations.
+        - RFC 9989 test mode detection.
+        - Legacy pct parameter detection.
+
+    The script generates:
+        - A standalone HTML audit dashboard.
+        - A detailed email authentication CSV report.
+        - A separate tenant-wide DKIM key inventory CSV report.
+        - Domain-specific findings and recommendations.
+
+    The script operates in read-only mode.
+    No Exchange Online settings or DNS records are modified.
+    No automatic remediation or key rotation is performed.
+
+.PARAMETER Domain
+    Specifies one or more accepted domains to audit.
+
+    By default, all eligible accepted domains are audited.
+
+.PARAMETER DnsServer
+    Specifies the DNS resolver used to query DNS records.
+
+    Default value: 1.1.1.1
+
+.PARAMETER OutputPath
+    Specifies the directory where audit reports are generated.
+
+    Default value: .\EmailAuthentication-Audit
+
+.PARAMETER IncludeOnMicrosoft
+    Includes Microsoft-managed onmicrosoft.com accepted domains
+    in the SPF and direct DMARC DNS assessment.
+
+    Custom-domain DKIM CNAME and public key checks are skipped
+    for Microsoft-managed domains.
+
+    The tenant-wide DKIM configuration inventory always includes
+    all configurations returned by Exchange Online.
+
+.EXAMPLE
+    Connect-ExchangeOnline
+    .\Audit-EmailAuthentication.ps1
+
+    Audits all eligible accepted domains using the default DNS
+    resolver and output directory.
+
+.EXAMPLE
+    .\Audit-EmailAuthentication.ps1 -Domain "example.com"
+
+    Audits a single accepted domain.
+
+.EXAMPLE
+    .\Audit-EmailAuthentication.ps1 `
+        -Domain "example.com","example.net"
+
+    Audits multiple selected accepted domains.
+
+.EXAMPLE
+    .\Audit-EmailAuthentication.ps1 -DnsServer "8.8.8.8"
+
+    Performs the audit using Google Public DNS.
+
+.EXAMPLE
+    .\Audit-EmailAuthentication.ps1 `
+        -OutputPath "C:\Reports\EmailAuthentication"
+
+    Generates all audit reports in the specified directory.
+
+.EXAMPLE
+    .\Audit-EmailAuthentication.ps1 -IncludeOnMicrosoft
+
+    Includes Microsoft-managed accepted domains in the SPF
+    and direct DMARC DNS assessment.
+
+.EXAMPLE
+    .\Audit-EmailAuthentication.ps1 `
+        -DnsServer "1.1.1.1" `
+        -OutputPath "C:\Reports\Microsoft365" `
+        -IncludeOnMicrosoft
+
+    Performs an extended audit using a custom DNS resolver,
+    including Microsoft-managed accepted domains.
+
+.NOTES
+    Name        : Audit-EmailAuthentication.ps1
+    Author      : KikeCorp
+    Website     : https://kikecorp.eu/
+    Repository  : https://github.com/KikeCorp/powershell-toolbox/tree/main/ExchangeOnline/Audit-EmailAuthentication
+    Version     : 1.0.0-rc.1
+    Requires    : Windows PowerShell 5.1 or PowerShell 7
+    Platform    : Windows
+    Module      : ExchangeOnlineManagement
+    Dependency  : DnsClient
+    Mode        : Read-only
+    Output      : HTML, CSV
+    Language    : English
+
+    Required Exchange Online cmdlets:
+        - Get-AcceptedDomain
+        - Get-DkimSigningConfig
+
+    An authenticated Exchange Online session is required before
+    running the script.
+
+    Appropriate Exchange Online RBAC permissions and access to
+    an authorized DNS resolver are required.
+
+    Validation:
+        - 37 offline regression assertions passed.
+        - Successfully tested against a real Microsoft 365 tenant.
+        - RSA 1024-bit and 2048-bit key inspection validated.
+        - Pending DKIM key rotation detection validated.
+        - HTML and CSV report generation validated.
+
+    Known limitations:
+        - No recursive SPF evaluation.
+        - No complete SPF or DMARC syntax validation.
+        - No effective DMARC policy inheritance evaluation.
+        - No DMARC aggregate report analysis.
+        - No third-party DKIM selector discovery.
+        - No cryptographic signature validation.
+        - No actual message alignment or mail flow testing.
+        - Active selector identification is inferred from
+          Exchange Online rotation metadata.
+        - DNS results may vary depending on the resolver.
+        - Published records do not establish compliance.
+
+    Audit reports may contain sensitive domain and tenant
+    configuration information and should not be published
+    without appropriate review and anonymization.
+
+.LINK
+    https://kikecorp.eu/
+
+.LINK
+    https://github.com/KikeCorp/powershell-toolbox/tree/main/ExchangeOnline/Audit-EmailAuthentication
+
+.LINK
+    https://learn.microsoft.com/en-us/defender-office-365/email-authentication-dkim-configure
+
+.LINK
+    https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/rotate-dkimsigningconfig
+
+.LINK
+    https://www.rfc-editor.org/rfc/rfc7208
+
+.LINK
+    https://www.rfc-editor.org/rfc/rfc6376
+
+.LINK
+    https://www.rfc-editor.org/rfc/rfc8301
+
+.LINK
+    https://www.rfc-editor.org/rfc/rfc9989
 #>
 [CmdletBinding()]
 param(
