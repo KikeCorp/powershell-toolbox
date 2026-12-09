@@ -9,6 +9,7 @@ This repository brings together practical scripts and utilities designed to simp
 The repository is organized around the following topics:
 
 - **Microsoft 365**: Administration and automation tools.
+- **[Microsoft Entra ID](./EntraID/)**: Identity administration, company branding inventory and export.
 - **[Exchange Online](./ExchangeOnline/)**: Mailbox management, email authentication auditing and reporting.
 - **Microsoft Teams**: Administration and configuration utilities.
 - **Windows Server**: System administration and maintenance.
@@ -19,11 +20,14 @@ The repository is organized around the following topics:
 - [Exchange Online mailbox inventory](./ExchangeOnline/Get-ExchangeMailboxInventory.ps1): export mailbox information to CSV.
 - [Email Authentication Audit](./ExchangeOnline/Audit-EmailAuthentication/): read-only SPF, DKIM and direct DMARC audit, DKIM key lifecycle inventory, HTML and CSV reports.
 
+- [Entra Company Branding Export](./EntraID/Export-EntraCompanyBranding/): read-only Microsoft Graph export of branding settings, graphical assets, licensing inventory and HTML report.
+
 ## Repository structure
 
 ```text
 powershell-toolbox/
 ├── Microsoft365/
+├── EntraID/
 ├── ExchangeOnline/
 ├── Teams/
 ├── WindowsServer/
