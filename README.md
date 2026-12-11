@@ -11,7 +11,7 @@ The repository is organized around the following topics:
 - **Microsoft 365**: Administration and automation tools.
 - **[Microsoft Entra ID](./EntraID/)**: Identity administration, company branding inventory and export.
 - **[Exchange Online](./ExchangeOnline/)**: Mailbox management, email authentication auditing and reporting.
-- **[Git](./git/)**: Repository backup, recovery and development workflow utilities.
+- **[Git](./Git/)**: Repository backup, recovery and development workflow utilities.
 - **Microsoft Teams**: Administration and configuration utilities.
 - **Windows Server**: System administration and maintenance.
 - **Automation**: Reusable scripts and helper functions.
