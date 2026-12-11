@@ -14,13 +14,12 @@ The repository is organized around the following topics:
 - **Microsoft Teams**: Administration and configuration utilities.
 - **Windows Server**: System administration and maintenance.
 - **Automation**: Reusable scripts and helper functions.
-- **Git**: Repository backup, recovery and development workflow utilities.
+- **[Git](.git/)**: Repository backup, recovery and development workflow utilities.
 
 ## Featured tools
 
 - [Exchange Online mailbox inventory](./ExchangeOnline/Get-ExchangeMailboxInventory.ps1): export mailbox information to CSV.
 - [Email Authentication Audit](./ExchangeOnline/Audit-EmailAuthentication/): read-only SPF, DKIM and direct DMARC audit, DKIM key lifecycle inventory, HTML and CSV reports.
-
 - [Entra Company Branding Export](./EntraID/Export-EntraCompanyBranding/): read-only Microsoft Graph export of branding settings, graphical assets, licensing inventory and HTML report.
 - [Backup-Dev](./Git/Backup-Dev/): verified Git bundle backups, optional local development state, daily/monthly retention and recovery, with PowerShell 5.1 and SMB support.
 
@@ -35,7 +34,6 @@ powershell-toolbox/
 ├── WindowsServer/
 ├── Automation/
 ├── Git/
-│   └── Backup-Dev/
 ├── Documentation/
 ├── .gitignore
 └── README.md
