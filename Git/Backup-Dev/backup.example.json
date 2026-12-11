@@ -1,0 +1,12 @@
+{
+  "destination": "\\\\nas.example.invalid\\Backups\\Dev",
+  "repositories": [
+    {"name": "my-project", "url": "https://github.com/example/my-project.git"},
+    {"name": "my-theme", "url": "https://github.com/example/my-theme.git"}
+  ],
+  "localRepository": "C:\\Dev\\my-project",
+  "includeVSCode": true,
+  "dailyDays": 30,
+  "monthlyMonths": 12,
+  "logDays": 90
+}
