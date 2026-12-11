@@ -1,16 +1,23 @@
 # Microsoft Entra ID
 
-PowerShell utilities for Microsoft Entra ID administration, configuration inventory and reporting.
+PowerShell scripts for Microsoft Entra ID administration, configuration inventory and reporting.
 
-## Available tools
+## Scripts available
 
-| Tool | Description |
-| --- | --- |
-| [Entra Company Branding Export](./Export-EntraCompanyBranding/) | Read-only Microsoft Graph export of company branding settings, graphical assets and licensing inventory, with an HTML report. |
+### [Export-EntraCompanyBranding.ps1](./Export-EntraCompanyBranding/Export-EntraCompanyBranding.ps1)
 
-## Requirements
+Performs a read-only export of Microsoft Entra ID Company Branding settings through Microsoft Graph v1.0, including localization profiles, available graphical assets and subscribed license inventory. Generates a standalone HTML report and structured export files for audit and documentation; it is not a validated restoration package.
 
-PowerShell, Microsoft Graph permissions and licensing requirements depend on the tool. See the individual tool documentation for prerequisites, usage and limitations.
+- **Version:** `1.0.1`
+- **Requirements:** Windows PowerShell 5.1 or PowerShell 7.x (PowerShell 7 recommended), Microsoft.Graph.Authentication 2.x or later, a delegated work/school Microsoft Graph connection with `Organization.Read.All` and appropriate Entra permissions.
+- **Validation:** Live tenant test completed on 9 December 2026: one branding profile, six graphical assets and no reported collection errors. Additional locales, application-only authentication and restoration have not been validated.
+- **Documentation:** [README](./Export-EntraCompanyBranding/README.md) · [PowerShell script](./Export-EntraCompanyBranding/Export-EntraCompanyBranding.ps1)
 
----
-[Back to PowerShell Toolbox](../README.md)
+```powershell
+Install-Module Microsoft.Graph.Authentication -Scope CurrentUser -Force
+Connect-MgGraph -Scopes 'Organization.Read.All' -ContextScope Process
+Set-Location .\Export-EntraCompanyBranding
+.\Export-EntraCompanyBranding.ps1 -CurrentSession -OutputPath .\Exports -OpenReport
+```
+
+This tool retrieves Graph-visible configuration and inventory data only. It does not modify branding, restore configuration or establish licensing compliance.
