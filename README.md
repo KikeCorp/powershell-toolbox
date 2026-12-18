@@ -18,7 +18,7 @@ The repository is organized around the following topics:
 
 ## Featured tools
 
-- [Teams Phone audit](./Teams/Audit-TeamsPhone/): read-only number, voice application, policy and Direct Routing inventory with a French HTML report.
+- [Teams Phone audit](./Teams/Audit-TeamsPhone/): read-only call flow maps, number, policy and Direct Routing inventory with a French HTML report.
 - [Exchange Online mailbox inventory](./ExchangeOnline/Get-ExchangeMailboxInventory.ps1): export mailbox information to CSV.
 - [Email Authentication Audit](./ExchangeOnline/Audit-EmailAuthentication/): read-only SPF, DKIM and direct DMARC audit, DKIM key lifecycle inventory, HTML and CSV reports.
 - [Entra Company Branding Export](./EntraID/Export-EntraCompanyBranding/): read-only Microsoft Graph export of branding settings, graphical assets, licensing inventory and HTML report.
