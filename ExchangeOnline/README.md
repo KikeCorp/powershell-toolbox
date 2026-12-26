@@ -4,6 +4,10 @@ PowerShell scripts for Exchange Online administration and reporting.
 
 ## Scripts available
 
+### [Manage-CalendarPermission](./Manage-CalendarPermission/)
+
+Audit and export primary calendar permissions or manage individual entries using a French menu and CSV plans. Requires PowerShell 7.4+, ExchangeOnlineManagement and scoped Exchange permissions. Review [usage and pilot requirements](./Manage-CalendarPermission/README.md) before changes.
+
 ### [Get-ExchangeMailboxInventory.ps1](./Get-ExchangeMailboxInventory.ps1)
 
 Retrieves mailbox information from Exchange Online and exports the inventory to a CSV file.

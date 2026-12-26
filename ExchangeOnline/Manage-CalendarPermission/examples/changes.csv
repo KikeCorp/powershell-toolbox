@@ -1,0 +1,4 @@
+Action;Mailbox;User;Right
+Add;alice@example.org;marc@example.org;Reviewer
+Set;alice@example.org;sara@example.org;LimitedDetails
+Remove;alice@example.org;louis@example.org;

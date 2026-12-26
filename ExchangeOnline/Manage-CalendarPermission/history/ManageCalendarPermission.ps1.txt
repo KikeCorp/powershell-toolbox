@@ -1,0 +1,425 @@
+﻿<#
+ ------------------------------------------------------------------------------
+
+    Copyright © 2016  KikeKorp.  All rights reserved.
+
+    THIS CODE AND ANY ASSOCIATED INFORMATION ARE PROVIDED “AS IS” WITHOUT
+    WARRANTY OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT
+    LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS
+    FOR A PARTICULAR PURPOSE. THE ENTIRE RISK OF USE, INABILITY TO USE, OR 
+    RESULTS FROM THE USE OF THIS CODE REMAINS WITH THE USER.
+
+ ------------------------------------------------------------------------------
+
+    PowerShell Source Code
+
+    NAME: AddCalendarPermissionWithCSV.ps1
+    AUTHOR: Lionel CHOLEZ
+    DATE  : 22/07/2016
+
+    COMMENT: 
+    Fichier CSV avec les informations suivantes : 
+    mailbox : Utilisateur qui veux donner les droits
+    User : Utilisateur à qui on donne les droits
+    Right : Droit à donner selon les options suivantes 
+    
+    Options Disponibles : 
+    Author :  CreateItems, DeleteOwnedItems, EditOwnedItems, FolderVisible, ReadItems
+    Contributor :  CreateItems, FolderVisible
+    Editor :  CreateItems, DeleteAllItems, DeleteOwnedItems, EditAllItems, EditOwnedItems, FolderVisible, ReadItems
+    None :  FolderVisible
+    NonEditingAuthor :  CreateItems, FolderVisible, ReadItems
+    Owner :  CreateItems, CreateSubfolders, DeleteAllItems, DeleteOwnedItems, EditAllItems, EditOwnedItems, FolderContact, FolderOwner, FolderVisible, ReadItems
+    PublishingEditor :  CreateItems, CreateSubfolders, DeleteAllItems, DeleteOwnedItems, EditAllItems, EditOwnedItems, FolderVisible, ReadItems
+    PublishingAuthor :  CreateItems, CreateSubfolders, DeleteOwnedItems, EditOwnedItems, FolderVisible, ReadItems
+    Reviewer :  FolderVisible, ReadItems
+    AvailabilityOnly : View only availability data
+    LimitedDetails :    View availability data with subject and location
+ ------------------------------------------------------------------------------
+#>
+
+
+
+
+$Loop = $true
+While ($Loop)
+{
+    write-host 
+    write-host  
+    write-host '                 Calendar Right ' -ForegroundColor green
+    write-host '    ---------------------------------------------------------------' -ForegroundColor green
+    write-host '1)  Add a Calendar Right' -ForegroundColor Yellow
+    Write-Host '2)  Remove a Calendar Right' -ForegroundColor Yellow
+    write-host "8)  Quit" -ForegroundColor Red
+    write-host
+    $opt = Read-Host "Select your Option [1-8]"
+    write-host $opt -ForegroundColor Yellow
+    switch ($opt) 
+
+    {
+
+
+        1
+        {
+            ##########################################
+            # Add Rules
+            ##########################################
+
+                    $name = Read-Host "Enter source calendar (User's Email)"
+                    $dest = Read-Host "Enter the recipient (User's Email)"
+                    write-host '    ---------------------------------------------------------------' -ForegroundColor green
+                    write-host 'Please select the right' -ForegroundColor green
+                    write-host '1)  Author :  CreateItems, DeleteOwnedItems, EditOwnedItems, FolderVisible, ReadItems' -ForegroundColor Yellow
+                    write-host '2)  Contributor :  CreateItems, FolderVisibles' -ForegroundColor Yellow
+                    write-host "3)  Editor :  CreateItems, DeleteAllItems, DeleteOwnedItems, EditAllItems, EditOwnedItems, FolderVisible, ReadItems" -ForegroundColor Yellow
+                    write-host "4)  None :  FolderVisible" -ForegroundColor Yellow
+                    write-host "5)  NonEditingAuthor :  CreateItems, FolderVisible, ReadItems" -ForegroundColor Yellow
+                    write-host "6)  Owner :  CreateItems, CreateSubfolders, DeleteAllItems, DeleteOwnedItems, EditAllItems, EditOwnedItems, FolderContact, FolderOwner, FolderVisible, ReadItems" -ForegroundColor Yellow
+                    write-host "7)  PublishingEditor :  CreateItems, CreateSubfolders, DeleteAllItems, DeleteOwnedItems, EditAllItems, EditOwnedItems, FolderVisible, ReadItems " -ForegroundColor Yellow
+                    write-host "8)  PublishingAuthor :  CreateItems, CreateSubfolders, DeleteOwnedItems, EditOwnedItems, FolderVisible, ReadItems " -ForegroundColor Yellow
+                    write-host "9)  Reviewer :  FolderVisible, ReadItems " -ForegroundColor Yellow
+                    write-host "10)  AvailabilityOnly : View only availability data " -ForegroundColor Yellow
+                    write-host "11)  LimitedDetails : View availability data with subject and location " -ForegroundColor Yellow
+                    write-host "12)  EXIT " -ForegroundColor Red   
+                    $Right = Read-Host "Select your Option [1-12]"
+                    write-host $Right -ForegroundColor Yellow
+                    switch ($Right)
+                    {
+                        1
+                        {
+                            $type = "Author"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }
+                        }
+                    
+                        2
+                        {
+                            $type = "Contributor"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                       
+                        }
+                        
+                        3
+                        {
+                            $type = "Editor"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }
+                 
+                        }
+                        
+                        4
+                        {
+                            $type = "None"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                      
+                        }
+                        
+                        5
+                        {
+                            $type = "NonEditingAuthor" 
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                       
+                        }
+                        
+                        6
+                        {
+                            $type = "Owner"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                       
+                        }
+                        
+                        7
+                        {
+                            $type = "PublishingEditor"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                         
+                        }
+                        
+                        8
+                        {
+                            $type = "PublishingAuthor"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                   
+                        }
+                        
+                        9
+                        {
+                            $type = "Reviewer"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                              
+                        }
+                        
+                        10
+                        {
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }    
+                        }
+                        
+                        11
+                        {
+                            $type = "LimitedDetails"
+                        	$Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	                        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+                            if ($Account -ne $null)
+	                        {
+		                        if ($TargetUser -ne $null)
+		                        {
+                                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                                    Add-MailboxFolderPermission $calendar -AccessRight $type –User $TargetUser.UserPrincipalName
+                                    Write-host "Action Performed" 
+                                }
+                                else
+                                {
+                                    Write-host "Unable to perform this Action"
+                                    Write-Host "Perform this action manualy"
+                                }
+                            }
+                            else
+                            {
+                                Write-host "Unable to perform this Action"
+                                Write-Host "Perform this action manualy"
+                            }                         
+                        }
+                        
+                        12
+                        {
+                            Exit
+                        }                    
+                    } 
+
+          }
+     
+        2
+        {
+            ##########################################
+            # Remove Calendar Right
+            ##########################################
+
+            $name = Read-Host "Enter source calendar (User's Email)"
+            $dest = Read-Host "Enter the recipient (User's Email)"
+           
+            $Account = Get-Mailbox $name -ErrorAction SilentlyContinue
+	        $TargetUser = Get-Mailbox $dest -ErrorAction SilentlyContinue
+            if ($Account -ne $null)
+	        {
+		        if ($TargetUser -ne $null)
+		        {
+                    $calendar = (($name)+ “:\” + (Get-MailboxFolderStatistics -Identity $Account.UserPrincipalName -FolderScope Calendar | Select-Object -First 1).Name)
+                    remove-MailboxFolderPermission $calendar -User $TargetUser.UserPrincipalName
+                    Write-host "Action Performed" 
+                }
+                else
+                {
+                    Write-host "Unable to perform this Action"
+                    Write-Host "Perform this action manualy"
+                }
+            }
+            else
+            {
+                Write-host "Unable to perform this Action"
+                Write-Host "Perform this action manualy"
+            }             
+        }
+
+        8
+        {
+
+            ##########################################
+            # Exit 
+            ##########################################
+    
+            $Loop = $true
+            Exit
+        }
+    }
+}
