@@ -11,7 +11,7 @@ The repository is organized around the following topics:
 - **Microsoft 365**: Administration and automation tools.
 - **[Microsoft Entra ID](./EntraID/)**: Identity administration, company branding inventory and export.
 - **[Exchange Server](./ExchangeServer/)**: On-premises log inventory and maintenance.
-- **[Exchange Online](./ExchangeOnline/)**: Mailbox management, email authentication auditing and reporting.
+- **[Exchange Online](./ExchangeOnline/)**: Mailbox and calendar permission management, email authentication auditing and reporting.
 - **[Git](./Git/)**: Repository backup, recovery and development workflow utilities.
 - **[Microsoft Teams](./Teams/)**: Administration and configuration utilities.
 - **[Windows](./Windows/)**: Workstation inventory and recovery checks.
@@ -20,6 +20,7 @@ The repository is organized around the following topics:
 
 ## Featured tools
 
+- [Exchange Online calendar permissions](./ExchangeOnline/Manage-CalendarPermission/): localized primary calendar discovery, French menu, CSV changes and verified readback.
 - [Exchange Server log maintenance](./ExchangeServer/Clear-ExchangeDiagnosticLogs/): audit local storage and optionally prune old IIS W3C files with an explicit size cap.
 - [BitLocker recovery backup check](./Windows/Test-BitLockerRecoveryBackup/): AD DS and Entra metadata checks, CSV and HTML reports, optional single-protector backup.
 - [Teams Phone audit](./Teams/Audit-TeamsPhone/): read-only call flow maps, number, policy and Direct Routing inventory with a French HTML report.
