@@ -13,11 +13,13 @@ The repository is organized around the following topics:
 - **[Exchange Online](./ExchangeOnline/)**: Mailbox management, email authentication auditing and reporting.
 - **[Git](./Git/)**: Repository backup, recovery and development workflow utilities.
 - **[Microsoft Teams](./Teams/)**: Administration and configuration utilities.
+- **[Windows](./Windows/)**: Workstation inventory and recovery checks.
 - **Windows Server**: System administration and maintenance.
 - **Automation**: Reusable scripts and helper functions.
 
 ## Featured tools
 
+- [BitLocker recovery backup check](./Windows/Test-BitLockerRecoveryBackup/): AD DS and Entra metadata checks, CSV and HTML reports, optional single-protector backup.
 - [Teams Phone audit](./Teams/Audit-TeamsPhone/): read-only call flow maps, number, policy and Direct Routing inventory with a French HTML report.
 - [Exchange Online mailbox inventory](./ExchangeOnline/Get-ExchangeMailboxInventory.ps1): export mailbox information to CSV.
 - [Email Authentication Audit](./ExchangeOnline/Audit-EmailAuthentication/): read-only SPF, DKIM and direct DMARC audit, DKIM key lifecycle inventory, HTML and CSV reports.
@@ -32,6 +34,7 @@ powershell-toolbox/
 ├── EntraID/
 ├── ExchangeOnline/
 ├── Teams/
+├── Windows/
 ├── WindowsServer/
 ├── Automation/
 ├── Git/
