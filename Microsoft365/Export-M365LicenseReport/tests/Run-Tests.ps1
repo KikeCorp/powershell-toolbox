@@ -1,4 +1,4 @@
-#requires -Version 7.4
+#requires -Version 5.1
 # Offline only. Run in a fresh process. No credentials or real Graph calls.
 [CmdletBinding()]
 param([string]$KeepSample)
@@ -9,7 +9,7 @@ $u1=[guid]::NewGuid().ToString()
 $u2=[guid]::NewGuid().ToString()
 $g1=[guid]::NewGuid().ToString()
 $g2=[guid]::NewGuid().ToString()
-$sku1=[guid]::NewGuid().ToString()
+$sku1='05e9a617-0261-4cee-bb44-138d3ef5d965'
 $sku2=[guid]::NewGuid().ToString()
 $plan1=[guid]::NewGuid().ToString()
 $plan2=[guid]::NewGuid().ToString()
@@ -22,11 +22,12 @@ function Invoke-MgGraphRequest {
     $test.Calls++
     if ($Uri -like '*/subscribedSkus') {
         if ($test.Fail -eq 'Retry' -and !$test.Sleep) {
-            $ex=[Net.Http.HttpRequestException]::new('throttled',$null,[Net.HttpStatusCode]::TooManyRequests)
+            $ex=[Exception]::new('throttled')
+            Add-Member -InputObject $ex -NotePropertyName StatusCode -NotePropertyValue 429
             throw $ex
         }
         return @{value=@(
-            @{skuId=$sku1;skuPartNumber='SPE_E3';appliesTo='User';prepaidUnits=@{enabled=10;warning=1;suspended=2;lockedOut=0};consumedUnits=9;capabilityStatus='Enabled';servicePlans=@(
+            @{skuId=$sku1;skuPartNumber='SPE_E3';appliesTo='User';prepaidUnits=@{enabled=$(if ($test.Single) {1} else {10});warning=1;suspended=2;lockedOut=0};consumedUnits=$(if ($test.Single) {1} else {9});capabilityStatus='Enabled';servicePlans=@(
                 @{servicePlanId=$plan1;servicePlanName='EXCHANGE_S_ENTERPRISE';appliesTo='User'}
                 @{servicePlanId=$plan2;servicePlanName='TEAMS1';appliesTo='User'}
                 @{servicePlanId='org';servicePlanName='CompanyPlan';appliesTo='Company'}
@@ -56,7 +57,7 @@ function Invoke-MgGraphRequest {
         $first=@{id=$u1;userPrincipalName='alice@example.org';displayName='Alice </script><b>test</b>';accountEnabled=$false;userType='Member';usageLocation='FR'
             assignedLicenses=@(@{skuId=$sku1;disabledPlans=@($plan2)})
             licenseAssignmentStates=@(
-                @{skuId=$sku1;assignedByGroup=$null;state='Active';disabledPlans=@($plan2)}
+                @{skuId=$sku1;assignedByGroup=$null;lastUpdatedDateTime='2025-11-13T10:07:23.0766822+01:00';state='Active';disabledPlans=@($plan2)}
                 @{skuId=$sku1;assignedByGroup=$g1;state='Active';disabledPlans=@()}
                 @{skuId=$sku1;assignedByGroup=$g2;state='ActiveWithError';error='DependencyViolation';disabledPlans=@($plan2)}
             )}
@@ -74,7 +75,7 @@ function Read-Table([int]$Number) {
     $file=Get-ChildItem -LiteralPath (Split-Path $result.Report) -Filter "0$Number-*.csv"
     Import-Csv -LiteralPath $file.FullName -Delimiter ';'
 }
-$temp=[IO.Directory]::CreateTempSubdirectory()
+$temp=[IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))))
 $params=@{OutputDirectory=$temp.FullName;TenantId=$tenant}
 try {
     $result=& $tool @params -ResolveGroups -IncludeLicenseDetails
@@ -85,6 +86,10 @@ try {
     $products=@(Read-Table 1)
     Assert-True ($products[0].Balance -eq '1' -and $products[0].UsedPercent -eq '90') 'enabled seats only'
     Assert-True ($products[1].Balance -eq '-1' -and !$products[1].UsedPercent) 'zero denominator and negative balance'
+    Assert-True ($products[0].ProductName -eq 'Microsoft 365 E3' -and $products[0].OfferType -eq 'Commercial') 'product reference'
+    Assert-True ($products[1].OfferType -eq 'Unknown' -and $products[1].ProductName -eq 'TEST') 'unknown fallback'
+    Assert-True ($products[0].UserPlans -eq '2' -and $products[0].DisabledPlans -eq '1' -and $products[0].Success -eq '1') 'per product totals'
+    Assert-True (@(Read-Table 4)[0].Updated -ceq '2025-11-13T09:07:23.0766822Z') 'ISO UTC offset'
     $users=@(Read-Table 2)
     Assert-True ($users[1].DisplayName.StartsWith("'=")) 'spreadsheet protection'
     Assert-True ($users[1].LicenseCount -eq '0' -and $users[1].UserType -eq 'Guest') 'unlicensed guest'
@@ -97,13 +102,22 @@ try {
     Assert-True ($plans[0].ProvisioningStatus -eq 'Success') 'delegated status'
     Assert-True (@(Read-Table 6)[1].Error -eq 'CountViolation') 'failed group assignment'
     $review=@(Read-Table 7)
-    foreach ($reason in 'Capacity','DisabledLicensed','MultipleSources','SkuStatus') {
+    foreach ($reason in 'Capacity','DisabledLicensed','MultipleSources','SkuStatus','SuspendedUnits','OverCapacity') {
         Assert-True ($review.Reason -contains $reason) $reason
     }
     Assert-True (@(Read-Table 8).Count -eq 0) 'empty file has header only'
-    $html=Get-Content $result.Report -Raw
+    $html=Get-Content $result.Report -Raw -Encoding UTF8
     Assert-True (!$html.Contains('Alice </script>')) 'HTML data escaped'
     if ($KeepSample) { Copy-Item -LiteralPath $result.Report -Destination $KeepSample -ErrorAction Stop }
+    $oldSku=$sku1
+    $sku1='a403ebcc-fae0-4ca2-8c8c-7a907fd6c235'
+    $result=& $tool @params
+    Assert-True (@(Read-Table 7).Reason -contains 'FreeCapacityInfo') 'free information'
+    $sku1=$oldSku
+    $test.Single=$true
+    $result=& $tool @params
+    Assert-True (@(Read-Table 7).Reason -contains 'SingleSeatInfo') 'single seat information'
+    $test.Single=$false
     $test.Mode='AppOnly'
     $result=& $tool @params -PreviewRows 1
     Assert-True ($test.Details -eq 1 -and $test.Groups -eq 2) 'no optional reads by default'

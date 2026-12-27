@@ -1,4 +1,4 @@
-#requires -Version 7.4
+#requires -Version 5.1
 <#
 .SYNOPSIS
 Create eight CSV inventories and a French offline Microsoft 365 license report.
@@ -48,10 +48,10 @@ $root=Get-Item -LiteralPath $OutputDirectory
 if ($root -isnot [IO.DirectoryInfo]) { throw 'Expected an existing private directory.' }
 $started=[datetime]::UtcNow
 $folder=Join-Path $root.FullName ('M365-'+$started.ToString('yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N'))
-$template=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Report.html') -Raw
+$template=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Report.html') -Raw -Encoding UTF8
 [void][IO.Directory]::CreateDirectory($folder)
 $schemas=[ordered]@{
-    '01-TenantLicenses'='SkuId;Sku;AppliesTo;Status;Enabled;Warning;Suspended;LockedOut;Assigned;Balance;UsedPercent'
+    '01-TenantLicenses'='SkuId;Sku;AppliesTo;Status;Enabled;Warning;Suspended;LockedOut;Assigned;Balance;UsedPercent;ProductName;OfferType;UserPlans;DisabledPlans;Success;PlanErrors;OtherStates;Unknown;NotCollected'
     '02-Users'='UserId;UPN;DisplayName;UserType;AccountEnabled;UsageLocation;LicenseCount;Products;Details'
     '03-UserLicenses'='UserId;UPN;SkuId;Sku;SourceCount;Origin;DisabledPlanIds'
     '04-LicenseAssignments'='UserId;UPN;SkuId;Sku;Origin;GroupId;GroupName;State;Error;DisabledPlanIds;Updated'
@@ -64,6 +64,37 @@ $tables=[ordered]@{}
 $writers=@{}
 $counts=@{Licensed=0;Unlicensed=0;Unknown=0;DisabledLicensed=0;UsersComplete=$false;SkusComplete=$false}
 $groups=@{}
+# Offline subset of Microsoft's product reference. No inference about actual billing.
+$productNames=@{
+    'e2ae107b-a571-426f-9367-6d4c8f1390ba'='Dynamics 365 Customer Voice USL'
+    '6470687e-a428-4b7a-bef2-8a291ad947c9'='Windows Store for Business'
+    'f30db892-07e9-47e9-837c-80727f46fd3d'='Microsoft Power Automate Free'
+    '4b32a493-9a67-4649-8eb9-9fc5a5f75c12'='Dynamics 365 for Marketing USL'
+    'a403ebcc-fae0-4ca2-8c8c-7a907fd6c235'='Microsoft Fabric (Free)'
+    'b1f3042b-a390-4b56-ab61-b88e7e767a97'='Microsoft 365 Business Basic EEA (no Teams)'
+    '05e9a617-0261-4cee-bb44-138d3ef5d965'='Microsoft 365 E3'
+    '6fd2c87f-b296-42f0-b197-1e91e994b900'='Office 365 E3'
+    'cbdc14ab-d96c-4c30-b9f4-6ada7cdc1d46'='Microsoft 365 Business Premium'
+}
+$freeSkus=@('f30db892-07e9-47e9-837c-80727f46fd3d','a403ebcc-fae0-4ca2-8c8c-7a907fd6c235')
+$commercialSkus=@('b1f3042b-a390-4b56-ab61-b88e7e767a97','05e9a617-0261-4cee-bb44-138d3ef5d965',
+    '6fd2c87f-b296-42f0-b197-1e91e994b900','cbdc14ab-d96c-4c30-b9f4-6ada7cdc1d46')
+$summary=[ordered]@{}
+function Convert-UpdatedUtc($Value) {
+    if ($null -eq $Value -or [string]$Value -eq '') { return '' }
+    if ($Value -is [datetime]) {
+        if ($Value.Kind -eq [DateTimeKind]::Unspecified) {
+            $Value=[datetime]::SpecifyKind($Value,[DateTimeKind]::Utc)
+        }
+        $stamp=$Value.ToUniversalTime()
+    } elseif ($Value -is [datetimeoffset]) {
+        $stamp=$Value.UtcDateTime
+    } else {
+        $stamp=[datetimeoffset]::Parse([string]$Value,[cultureinfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::AssumeUniversal).UtcDateTime
+    }
+    $stamp.ToString('o',[cultureinfo]::InvariantCulture)
+}
 $catalog=@{}
 $seen=@{}
 $graph='https://graph.microsoft.com/v1.0'
@@ -155,7 +186,9 @@ function Write-UserData($Account) {
         if (!$states.ContainsKey($sku)) { $states[$sku]=[Collections.Generic.List[string]]::new() }
         $states[$sku].Add($origin)
         $name=Get-GroupLabel $groupId
-        Write-Row 4 @($uid,$upn,$sku,$label,$origin,$groupId,$name,$assignment.state,$assignment.error,($assignment.disabledPlans -join ','),$assignment.lastUpdatedDateTime)
+        try { $updated=Convert-UpdatedUtc $assignment.lastUpdatedDateTime }
+        catch { $updated=''; Add-Issue Assignments $uid 'Invalid update timestamp' }
+        Write-Row 4 @($uid,$upn,$sku,$label,$origin,$groupId,$name,$assignment.state,$assignment.error,($assignment.disabledPlans -join ','),$updated)
         if ($assignment.state -in 'Error','ActiveWithError' -or ($assignment.error -and $assignment.error -ne 'None')) {
             Write-Row 6 @($uid,$upn,$sku,$label,$origin,$groupId,$assignment.state,$assignment.error)
         }
@@ -203,6 +236,16 @@ function Write-UserData($Account) {
                 if (!$status) { $status='Unknown'; $missing=$true }
                 if ($status -eq 'Error') { Write-Row 7 @('PlanError',$uid,$upn,$sku,$label,$plan.servicePlanName) }
             }
+            $stats=$summary[$sku]
+            $stats.Total++
+            if ($off -is [bool] -and $off) { $stats.Disabled++ }
+            switch ($status) {
+                'Success' { $stats.Success++ }
+                'Error' { $stats.Errors++ }
+                'Unknown' { $stats.Unknown++ }
+                'NotCollected' { $stats.NotCollected++ }
+                default { $stats.Other++ }
+            }
             Write-Row 5 @($uid,$upn,$sku,$label,$pidValue,$plan.servicePlanName,$off,$status)
         }
         if ($missing -and $detailStatus -ne 'Unavailable') {
@@ -238,6 +281,11 @@ try {
         $sku=[string]$item.skuId
         if (!$sku -or $catalog.ContainsKey($sku)) { Add-Issue Catalog $sku 'Missing or duplicate SKU'; continue }
         $catalog[$sku]=$item
+        $name=if ($productNames.ContainsKey($sku)) { $productNames[$sku] } else { $item.skuPartNumber }
+        $offer=if ($sku -in $freeSkus) { 'Free' } elseif ($sku -in $commercialSkus) { 'Commercial' } else { 'Unknown' }
+        if ($item.prepaidUnits.suspended -gt 0) {
+            Write-Row 7 @('SuspendedUnits','','',$sku,$item.skuPartNumber,[string]$item.prepaidUnits.suspended)
+        }
         $enabled=$item.prepaidUnits.enabled
         $used=$item.consumedUnits
         $balance=$null
@@ -247,11 +295,16 @@ try {
             $balance=[long]$enabled-[long]$used
             if ($enabled -gt 0) { $rate=[math]::Round(100.0*$used/$enabled,2) }
             if ($balance -lt 0 -or ($enabled -gt 0 -and 100.0*$used/$enabled -ge $CapacityThreshold)) {
-                Write-Row 7 @('Capacity','','',$sku,$item.skuPartNumber,"$used / $enabled")
+                $reason=if ($balance -lt 0) { 'OverCapacity' }
+                    elseif ($offer -eq 'Free') { 'FreeCapacityInfo' }
+                    elseif ($enabled -eq 1) { 'SingleSeatInfo' }
+                    else { 'Capacity' }
+                Write-Row 7 @($reason,'','',$sku,$item.skuPartNumber,"$used / $enabled")
             }
         }
         if ($item.capabilityStatus -ne 'Enabled') { Write-Row 7 @('SkuStatus','','',$sku,$item.skuPartNumber,$item.capabilityStatus) }
-        Write-Row 1 @($sku,$item.skuPartNumber,$item.appliesTo,$item.capabilityStatus,$enabled,$item.prepaidUnits.warning,$item.prepaidUnits.suspended,$item.prepaidUnits.lockedOut,$used,$balance,$rate)
+        $summary[$sku]=@{Total=0;Disabled=0;Success=0;Errors=0;Other=0;Unknown=0;NotCollected=0
+            Base=@($sku,$item.skuPartNumber,$item.appliesTo,$item.capabilityStatus,$enabled,$item.prepaidUnits.warning,$item.prepaidUnits.suspended,$item.prepaidUnits.lockedOut,$used,$balance,$rate,$name,$offer)}
     }
     $select='id,userPrincipalName,displayName,userType,accountEnabled,usageLocation,assignedLicenses,licenseAssignmentStates'
     $uri="$graph/users?`$select=$select&`$top=100"
@@ -266,10 +319,15 @@ try {
         $uri=[string]$page.'@odata.nextLink'
         if (!$uri) { $counts.UsersComplete=$true }
     }
+    foreach ($stat in $summary.Values) {
+        Write-Row 1 ($stat.Base + @($stat.Total,$stat.Disabled,$stat.Success,$stat.Errors,$stat.Other,$stat.Unknown,$stat.NotCollected))
+    }
 } finally { foreach ($writer in $writers.Values) { $writer.Dispose() } }
-$payload=@{Tenant=$TenantId.ToString();UTC=$started.ToString('u');Mode=[string]$context.AuthType
+$payload=@{Tenant=$TenantId.ToString();UTC=$started.ToString('o');Mode=[string]$context.AuthType
     Details=[bool]$IncludeLicenseDetails;Groups=[bool]$ResolveGroups;Counts=$counts;Tables=$tables;Threshold=$CapacityThreshold}
-$json=ConvertTo-Json -InputObject $payload -Depth 9 -Compress -EscapeHandling EscapeHtml
+$json=ConvertTo-Json -InputObject $payload -Depth 9 -Compress
+# Windows PowerShell 5.1 lacks -EscapeHandling. Escape the JSON text after serialization.
+$json=$json.Replace('&','\u0026').Replace('<','\u003c').Replace('>','\u003e')
 $html=$template.Replace('<!--DATA-->',$json)
 $path=Join-Path $folder 'M365-LicenseReport.html'
 [IO.File]::WriteAllText($path,$html,[Text.UTF8Encoding]::new($false))

@@ -16,15 +16,18 @@ section{padding:18px;margin:20px 0}form{display:flex;flex-wrap:wrap;gap:14px;ali
 input,select,button{font:inherit;color:inherit;background:white;border:1px solid #acbfcb;padding:8px 10px;border-radius:5px;max-width:100%}
 label{font-size:13px;font-weight:600;max-width:100%}label>*{display:block;font-weight:400;margin-top:4px}
 button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#scroll{overflow:auto;max-height:58vh}
-table{width:100%;border-spacing:0;font-size:13px;text-align:left}th{position:sticky;top:0;background:#17425a;color:white}
+table{width:100%;border-spacing:0;font-size:13px;text-align:left}th{padding:7px;position:sticky;top:0;background:#17425a;color:white}
 th button{border:0;background:transparent;color:inherit;font-weight:600;white-space:nowrap}td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #e8eef2}
 tr:nth-child(even){background:#f5f9fa}tr:hover{background:#e2f6f1}nav{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:14px}
 #caption,footer{font-size:13px;color:#465c6a}#notice{background:#fff0dd;border-left:4px solid #c65412;padding:12px}
 @media(max-width:600px){#state{float:none;display:inline-block}small{display:block;margin-top:12px}main{width:96%}section{padding:10px}}
 </style></head>
-<body><header><span id="state"></span><small>KIKECORP / MICROSOFT 365</small>
+<body><header><span id="state"></span><small>KIKECORP / MICROSOFT 365 · 1.0.0-rc.2</small>
 <h1>Inventaire des licences</h1><p id="tenant"></p><p id="scope"></p></header>
 <main><p id="notice" hidden></p><div id="cards"></div>
+<section><h2>Plans par produit</h2><p id="coverage"></p>
+<div style="overflow:auto"><table><thead><tr><th>Produit</th><th>Offre</th><th>Attribuées / actives</th><th>Suspendues</th><th>Plans utilisateurs</th><th>Désactivés</th><th>Succès</th><th>Erreurs</th><th>Autres états</th><th>Inconnus</th><th>Non collectés</th></tr></thead><tbody id="products"></tbody></table></div>
+<p style="font-size:13px">Les plans sont comptés par utilisateur et par produit. La configuration des plans désactivés et les états de provisionnement sont deux lectures distinctes. Le rapport signale à titre informatif les licences uniques entièrement utilisées et les offres gratuites au seuil. Le type d’offre ne prouve aucune facturation.</p></section>
 <section><form onsubmit="return false">
 <label>Vue<select id="view"></select></label>
 <label>Rechercher dans la vue<input type="search" id="search" placeholder="UPN, produit, groupe…"></label>
@@ -50,6 +53,15 @@ if(partial){by('state').className='alert';by('notice').hidden=false;text('notice
 const c=data.Counts;
 for(const [title,count,warn] of [['Comptes lus',tables[2].Count],['Avec licence',c.Licensed],['Sans licence',c.Unlicensed],['Désactivés avec licence',c.DisabledLicensed,true],['Erreurs d’attribution',tables[6].Count,true],['Erreurs de collecte',tables[8].Count,true]]){
  const card=make('article',title);if(warn&&count)card.className='warn';card.append(make('strong',fmt(count)));by('cards').append(card)
+}
+text('coverage',tables[1].Rows.length+' / '+tables[1].Count+' produits affichés · '+(partial?'Collecte partielle':'Voir le CSV 01 pour les références techniques'));
+for(const row of tables[1].Rows){
+ const tr=document.createElement('tr');
+ const kind=({Free:'Gratuite',Commercial:'Commerciale',Unknown:'À vérifier'})[row[12]];
+ const seats=row[2]==='User'?(row[8]??'—')+' / '+(row[4]??'—'):'—';
+ for(const value of [row[11],kind,seats,row[6],...row.slice(13)])tr.append(make('td',value??'—'));
+ if(row[6]>0){tr.children[3].style.color='#a33213';tr.children[3].style.fontWeight='bold'}
+ by('products').append(tr)
 }
 const names=['Produits du tenant','Utilisateurs','Licences par utilisateur','Sources d’attribution','Plans de services','Erreurs d’attribution','Points à examiner','Erreurs de collecte'];
 names.forEach((v,i)=>by('view').add(new Option('0'+(i+1)+' · '+v,i+1)));
