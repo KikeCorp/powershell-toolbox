@@ -8,7 +8,7 @@ This repository brings together practical scripts and utilities designed to simp
 
 The repository is organized around the following topics:
 
-- **Microsoft 365**: Administration and automation tools.
+- **[Microsoft 365](./Microsoft365/)**: License inventory, administration and automation tools.
 - **[Microsoft Entra ID](./EntraID/)**: Identity administration, company branding inventory and export.
 - **[Exchange Server](./ExchangeServer/)**: On-premises log inventory and maintenance.
 - **[Exchange Online](./ExchangeOnline/)**: Mailbox and calendar permission management, email authentication auditing and reporting.
@@ -20,6 +20,7 @@ The repository is organized around the following topics:
 
 ## Featured tools
 
+- [Microsoft 365 license inventory](./Microsoft365/Export-M365LicenseReport/): Graph-based license assignments, service plans, eight CSV files and an offline HTML report.
 - [Exchange Online calendar permissions](./ExchangeOnline/Manage-CalendarPermission/): localized primary calendar discovery, French menu, CSV changes and verified readback.
 - [Exchange Server log maintenance](./ExchangeServer/Clear-ExchangeDiagnosticLogs/): audit local storage and optionally prune old IIS W3C files with an explicit size cap.
 - [BitLocker recovery backup check](./Windows/Test-BitLockerRecoveryBackup/): AD DS and Entra metadata checks, CSV and HTML reports, optional single-protector backup.
