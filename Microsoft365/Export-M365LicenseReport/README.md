@@ -1,10 +1,20 @@
 # Microsoft 365 license inventory
 
-**1.0.0-rc.1** · Read-only Microsoft Graph v1.0 inventory with eight UTF-8 BOM, semicolon-delimited CSV files and a self-contained French HTML report. No tenant write operations or telemetry.
+**1.0.0-rc.2** · Read-only Microsoft Graph v1.0 inventory with eight UTF-8 BOM, semicolon-delimited CSV files and a self-contained French HTML report. No tenant write operations or telemetry.
 
 ## Prepare a connection
 
-Use PowerShell 7.4+ and a compatible supported Microsoft.Graph.Authentication module. Only the public Global environment is supported. Run from a trusted copy with Report.html beside the script. Supply the expected directory GUID independently and an existing access-controlled output directory. Reports contain identities, group IDs and license data. Restrict access, retention and sharing.
+Target Windows PowerShell 5.1 or PowerShell 7 with a compatible Microsoft.Graph.Authentication release. Windows PowerShell requires .NET Framework 4.7.2 or newer and an updated PowerShellGet. If Connect-MgGraph is missing, run the following in the host used for the audit.
+
+~~~powershell
+Install-Module -Name Microsoft.Graph.Authentication -Scope CurrentUser
+Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
+Get-Command Connect-MgGraph
+~~~
+
+See [Microsoft Graph PowerShell installation](https://learn.microsoft.com/en-us/powershell/microsoftgraph/installation).
+
+ Only the public Global environment is supported. Run from a trusted copy with Report.html beside the script. Supply the expected directory GUID independently and an existing access-controlled output directory. Reports contain identities, group IDs and license data. Restrict access, retention and sharing.
 
 | Collection | Graph permissions | Additional requirements |
 | --- | --- | --- |
@@ -47,7 +57,7 @@ Each run creates a unique folder. Review 08 first. HTML search, column filters, 
 
 | File | One row per | Interpretation |
 | --- | --- | --- |
-| 01-TenantLicenses | Subscribed SKU | Balance = enabled minus consumed for user SKUs. Warning, suspended and locked out units are separate. A negative balance is preserved. No percentage for zero capacity. |
+| 01-TenantLicenses | Subscribed SKU | Balance = enabled minus consumed for user SKUs. Warning, suspended and locked out units are separate. A negative balance is preserved. No percentage for zero capacity. Plan totals count user-SKU-plan combinations. DisabledPlans is configuration and can overlap provisioning states. |
 | 02-Users | Returned user | Includes guests, disabled accounts and unlicensed users. Unknown data is not zero. |
 | 03-UserLicenses | User and assigned SKU | A SKU counts once, regardless of direct and group sources. SourceCount includes failed states. |
 | 04-LicenseAssignments | Assignment state | A null assignedByGroup means direct. Missing properties are not assumed to be direct. Source disabled plan IDs are kept separately. |
@@ -58,13 +68,18 @@ Each run creates a unique folder. Review 08 first. HTML search, column filters, 
 
 No atomic snapshot is available. Changes can occur between pages. The script follows nextLink within the public Graph v1.0 endpoint. In addition to SDK behavior it retries surfaced 429, 502, 503 and 504 responses up to twice, honoring exposed Retry-After or using exponential delays. Delays over five minutes stop that request. Page failures stop the affected enumeration. Other sources may still return useful data. A partial report is flagged and followed by a terminating error. Local I/O or unexpected fatal errors may leave incomplete files without HTML. Do not treat those files as a complete audit.
 
+The offline [product mapping](https://learn.microsoft.com/en-us/entra/identity/users/licensing-service-plan-reference) is intentionally limited. Unmapped IDs retain the SKU code. OfferType (Free, Commercial or Unknown) is indicative only and does not establish billing. Assignment timestamps use ISO 8601 UTC when available.
+
+Review SuspendedUnits independently of SKU status. OverCapacity takes precedence over informational entries for known free products (FreeCapacityInfo) and fully used single seats (SingleSeatInfo). Other threshold hits use Capacity.
+
 ## Validation
 
 ~~~powershell
 pwsh -NoProfile -File ./tests/Run-Tests.ps1
+powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-The offline suite mocks all Graph requests. No production tenant was queried. Before scheduling, test real delegated and app-only sessions, restricted permissions, large directories, throttling, overlapping assignments and a known provisioning error. Compare a sample with the Microsoft 365 admin center. Run from a new PowerShell process and monitor failures.
+The offline suite mocks all Graph requests. RC2 passed 40 checks in PowerShell 7.4.19. Windows PowerShell 5.1 and live Graph validation are pending for RC2. Before scheduling, test real delegated and app-only sessions, restricted permissions, large directories, throttling, overlapping assignments and a known provisioning error. Compare a sample with the Microsoft 365 admin center. Run from a new PowerShell process and monitor failures.
 
 ## Microsoft references
 
