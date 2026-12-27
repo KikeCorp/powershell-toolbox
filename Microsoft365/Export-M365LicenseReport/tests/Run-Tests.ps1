@@ -78,6 +78,10 @@ function Read-Table([int]$Number) {
 $temp=[IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))))
 $params=@{OutputDirectory=$temp.FullName;TenantId=$tenant}
 try {
+    $helpInfo=Get-Help -Name $tool -Full -ErrorAction Stop
+    Assert-True ($helpInfo.Synopsis -like '*Microsoft 365*' -and
+        @($helpInfo.parameters.parameter).Count -eq 6 -and
+        @($helpInfo.examples.example).Count -eq 2) 'comment-based help is discoverable'
     $result=& $tool @params -ResolveGroups -IncludeLicenseDetails
     Assert-True ($result.Users -eq 2) 'two user pages'
     Assert-True ($result.AssignmentErrors -eq 2 -and !$result.CollectionErrors) 'separate error types'

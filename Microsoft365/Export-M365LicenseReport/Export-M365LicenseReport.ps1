@@ -1,30 +1,50 @@
-#requires -Version 5.1
+#Requires -Version 5.1
+
 <#
 .SYNOPSIS
-Create eight CSV inventories and a French offline Microsoft 365 license report.
+    Exports Microsoft 365 license assignments and service plans using Microsoft Graph.
 .DESCRIPTION
-Read-only Microsoft Graph v1.0, public cloud. Connect first using
-Microsoft.Graph.Authentication with User.Read.All and LicenseAssignment.Read.All.
-For delegated use, verify Entra read roles (see README). No connection changes.
+    Reads subscribed products, users, assignment sources and service plans from
+    Microsoft Graph v1.0. Writes eight CSV files and a standalone French HTML
+    report to a new subdirectory. Does not change licenses or the Graph session.
+    Connect to the Global environment before running the script. Keep Report.html
+    in the same directory as the script.
 .PARAMETER OutputDirectory
-Existing private directory. Each execution creates a unique subdirectory.
+    Existing directory with restricted access for the exported reports.
 .PARAMETER TenantId
-Expected tenant GUID. A mismatch stops the run before data collection.
+    Expected directory GUID. A mismatch stops the run before collection.
 .PARAMETER ResolveGroups
-Resolve group names once per ID. Also grant GroupMember.Read.All.
+    Looks up each distinct assignment group name. Requires GroupMember.Read.All.
 .PARAMETER IncludeLicenseDetails
-Delegated sessions only. Read licenseDetails for each licensed user.
+    Reads provisioning states for each licensed user. Requires delegated access.
 .PARAMETER PreviewRows
-Maximum rows per HTML table. CSV exports are not capped.
+    Limits each HTML view to 1 through 10000 rows. Defaults to 1000.
+    CSV exports include all collected rows.
 .PARAMETER CapacityThreshold
-Percentage of enabled user seats used at which to flag a SKU.
+    Percentage of enabled user seats used to trigger a review entry.
+    Accepts 1 through 100. Defaults to 90.
 .EXAMPLE
-.\Export-M365LicenseReport.ps1 -OutputDirectory C:\Audit -TenantId $tenantId
+    .\Export-M365LicenseReport.ps1 -TenantId $tenantId -OutputDirectory C:\Audit
+
+    Exports the inventory using an existing delegated or app-only session.
 .EXAMPLE
-.\Export-M365LicenseReport.ps1 -OutputDirectory C:\Audit -TenantId $tenantId -IncludeLicenseDetails -ResolveGroups
+    .\Export-M365LicenseReport.ps1 -TenantId $tenantId -OutputDirectory C:\Audit -ResolveGroups -IncludeLicenseDetails
+
+    Resolves group names and reads individual provisioning states in a delegated session.
+.OUTPUTS
+    System.Management.Automation.PSCustomObject
+    Report path and counts of users, assignment errors and collection errors.
 .NOTES
-An incomplete run writes a report marked PARTIEL and then throws.
-The script never changes licenses. A review item is not a removal recommendation.
+    Version: 1.0.0
+    Author: KikeCorp
+    Requires Microsoft.Graph.Authentication, User.Read.All and LicenseAssignment.Read.All.
+    Check consent and supported directory roles in README.md before connecting.
+    Reports contain user identities and license data. A partial report is marked
+    PARTIEL and the script raises an error after writing it. Check CSV 08 first.
+.LINK
+    https://github.com/KikeCorp/powershell-toolbox/tree/main/Microsoft365/Export-M365LicenseReport
+.LINK
+    https://learn.microsoft.com/en-us/graph/api/user-list-licensedetails?view=graph-rest-1.0
 #>
 [CmdletBinding()]
 param(

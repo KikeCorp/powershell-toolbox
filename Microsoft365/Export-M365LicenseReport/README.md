@@ -1,10 +1,10 @@
 # Microsoft 365 license inventory
 
-**1.0.0-rc.2** · Read-only Microsoft Graph v1.0 inventory with eight UTF-8 BOM, semicolon-delimited CSV files and a self-contained French HTML report. No tenant write operations or telemetry.
+**1.0.0** · Read-only Microsoft Graph v1.0 inventory with eight UTF-8 BOM, semicolon-delimited CSV files and a self-contained French HTML report. No tenant write operations or telemetry.
 
 ## Prepare a connection
 
-Target Windows PowerShell 5.1 or PowerShell 7 with a compatible Microsoft.Graph.Authentication release. Windows PowerShell requires .NET Framework 4.7.2 or newer and an updated PowerShellGet. If Connect-MgGraph is missing, run the following in the host used for the audit.
+Use Windows PowerShell 5.1 or PowerShell 7 with a compatible Microsoft.Graph.Authentication release. Windows PowerShell requires .NET Framework 4.7.2 or newer and an updated PowerShellGet. If Connect-MgGraph is missing, run the following in the host used for the audit.
 
 ~~~powershell
 Install-Module -Name Microsoft.Graph.Authentication -Scope CurrentUser
@@ -79,7 +79,11 @@ pwsh -NoProfile -File ./tests/Run-Tests.ps1
 powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-The offline suite mocks all Graph requests. RC2 passed 40 checks in PowerShell 7.4.19. Windows PowerShell 5.1 and live Graph validation are pending for RC2. Before scheduling, test real delegated and app-only sessions, restricted permissions, large directories, throttling, overlapping assignments and a known provisioning error. Compare a sample with the Microsoft 365 admin center. Run from a new PowerShell process and monitor failures.
+Version 1.0.0 retains the RC2 collection and export logic. All 41 offline checks passed on PowerShell 7.4.19 with simulated Graph responses and a check for discoverable script help.
+
+Two delegated RC2 runs on the same small tenant using Windows PowerShell 5.1 and PowerShell 7 produced eight byte-identical CSV files. The HTML reports contained equivalent data apart from the run timestamp. All assignments were direct, so enabling ResolveGroups did not exercise a live group lookup.
+
+Before scheduling, validate certificate authentication, group assignments, restricted permissions, large directories, throttling and known provisioning errors in your environment. Compare a sample with the Microsoft 365 admin center and monitor partial runs.
 
 ## Microsoft references
 
