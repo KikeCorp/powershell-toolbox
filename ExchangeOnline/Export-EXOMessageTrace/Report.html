@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Microsoft 365 · Suivi des messages</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#142c40;font:15px/1.5 system-ui,sans-serif}
+header{background:#102c40;color:#fff;padding:30px 5% 34px;border-top:5px solid #53d2bc}
+main{width:90%;margin:24px auto}h1{font-size:clamp(24px,3vw,36px);margin:10px 0;letter-spacing:-.03em}
+header p{color:#c3d6e3;margin:3px 0;overflow-wrap:anywhere}small{font-weight:700;letter-spacing:2px;color:#75e0ca}
+#state{float:right;padding:4px 12px;border-radius:4px;background:#d0f7e9;color:#054f42;font-weight:700}#state.alert{background:#ffe5cb;color:#842700}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px}
+article,section{background:white;border:1px solid #d5e0e7;border-radius:9px}article{padding:14px 18px;font-size:14px;color:#485e70}
+strong{display:block;color:#102c40;font-size:28px;font-variant-numeric:tabular-nums}article.warn strong{color:#ad4209}
+section{padding:18px;margin:20px 0}form{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+input,select,button{font:inherit;color:inherit;background:white;border:1px solid #acbfcb;padding:8px 10px;border-radius:5px;max-width:100%}
+label{font-size:13px;font-weight:600;max-width:100%}label>*{display:block;font-weight:400;margin-top:4px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#scroll{overflow:auto;max-height:58vh}
+table{width:100%;border-spacing:0;font-size:13px;text-align:left}th{position:sticky;top:0;background:#17425a;color:white}
+th button{border:0;background:transparent;color:inherit;font-weight:600;white-space:nowrap}td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #e8eef2}
+tr:nth-child(even){background:#f5f9fa}tr:hover{background:#e2f6f1}nav{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:14px}
+#caption,footer{font-size:13px;color:#465c6a}#notice{background:#fff0dd;border-left:4px solid #c65412;padding:12px}
+@media(max-width:600px){#state{float:none;display:inline-block}small{display:block;margin-top:12px}main{width:96%}section{padding:10px}}
+#state.failed{background:#ffe5e4;color:#852021}
+article.failed{border-top:4px solid #b42a2a}
+#rollup>div{display:grid;grid-template-columns: minmax(100px,200px) 1fr 60px;align-items:center;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+progress{accent-color:#137c76;width:100%;height:18px}#rollup b{text-align:right}
+summary{cursor:pointer;font-size:17px;font-weight:650}
+details p{font-size:13px;color:#465c6a}
+@media(max-width:600px){#state{float:none;display:inline-block}small{display:block;margin-top:12px}main{width:96%}section{padding:10px}}
+#duration{font-weight:600;color:#82e6d3;font-variant-numeric:tabular-nums}
+</style></head>
+<body><header><span id="state"></span><small>KIKECORP / EXCHANGE ONLINE · 1.0.0</small>
+<h1>Suivi des messages</h1><p id="tenant"></p><p id="scope"></p><p id="duration"></p></header>
+<main><p id="notice" hidden></p><div id="cards"></div>
+<section><details open><summary>Distribution par statut</summary>
+<p>Une trace correspond à un destinataire. Les totaux portent sur toute la collecte. Les filtres ci-dessous portent sur l’aperçu.</p>
+<div id="rollup"></div></details></section>
+<section><form onsubmit="return false">
+<label>Vue<select id="view"></select></label>
+<label>Rechercher dans la vue<input type="search" id="search" placeholder="Adresse, identifiant, statut…"></label>
+<label>Filtrer par colonne<select id="column"></select></label>
+<label>Valeur<select id="filter"></select></label>
+</form>
+<p id="caption" aria-live="polite"></p>
+<div id="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<nav><button id="prev">Précédent</button><span id="page"></span><button id="next">Suivant</button></nav>
+</section>
+<footer>Les heures sont en UTC. Les adresses et identifiants restent visibles même lorsque les objets sont masqués. Protégez ces données. Consulter les CSV pour toutes les lignes collectées.</footer></main>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+'use strict';
+const by=id=>document.getElementById(id), data=JSON.parse(by('data').textContent), tables=data.Tables;
+const text=(id,value)=>{by(id).textContent=value};
+const make=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e};
+const fmt=n=>n.toLocaleString('fr-FR'), partial=tables[3].Count>0;
+text('state',partial?'PARTIEL':'COLLECTE TERMINÉE');
+// Format the UTC components directly, retaining the raw ISO values for sorting.
+const utc=v=>String(v).replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/, '$3/$2/$1 $4 UTC');
+const elapsed=ms=>{
+ if(ms<1000)return fmt(ms)+' ms';
+ const hours=Math.floor(ms/3600000),minutes=Math.floor(ms/60000)%60,seconds=Math.floor(ms/1000)%60;
+ return (hours?hours+' h ':'')+(hours||minutes?minutes+' min ':'')+seconds+' s';
+};
+text('tenant','Du '+utc(data.Start)+' au '+utc(data.End)+' · PowerShell '+data.Runtime);
+text('duration','Durée de collecte : '+elapsed(data.DurationMs));
+text('scope','Événements '+(data.Details?'demandés':'non demandés')+' · Objets et détails '+(data.Subjects?'inclus':'masqués'));
+if(partial){by('state').className='failed';by('notice').hidden=false;text('notice','Des résultats peuvent manquer. Consulter la vue 03 avant de transmettre cet export.')}
+for(const [title,count] of [['Traces',tables[1].Count],['Événements',data.Details?tables[2].Count:'—'],['Fenêtres',data.Stats.Windows],['Requêtes',data.Stats.Calls],['Doublons écartés',data.Stats.Duplicates],['Anomalies',tables[3].Count]]){
+ const card=make('article',title);if(title==='Anomalies'&&partial)card.className='failed';card.append(make('strong',fmt(count)));by('cards').append(card)
+}
+for(const [label,count] of Object.entries(data.Statuses).sort((a,b)=>b[1]-a[1])){
+ const line=document.createElement('div'),bar=document.createElement('progress');
+ bar.max=tables[1].Count;bar.value=count;bar.setAttribute('aria-label',label);
+ line.append(make('span',label),bar,make('b',fmt(count)));by('rollup').append(line)
+}
+if(!tables[1].Count) text('rollup','Aucune trace collectée.');
+const names=['Traces par destinataire','Événements','Anomalies de collecte'];
+names.forEach((v,i)=>by('view').add(new Option('0'+(i+1)+' · '+v,i+1)));
+let table,sort=-1,dir=1,page=0;
+const collator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'}), size=40;
+const cell=v=>v==null?'':String(v);
+const display=(v,i)=>table.Columns[i].endsWith('Utc')?utc(cell(v)):cell(v);
+function render(){
+ const term=by('search').value.toLowerCase(), col=by('column').value, filter=by('filter').value;
+ let rows=table.Rows.filter(row=>(!term||row.some((v,i)=>display(v,i).toLowerCase().includes(term)||cell(v).toLowerCase().includes(term)))&&(!filter||display(row[col],col)===filter));
+ if(sort>=0)rows.sort((a,b)=>dir*(typeof a[sort]==='number'&&typeof b[sort]==='number'?a[sort]-b[sort]:collator.compare(cell(a[sort]),cell(b[sort]))));
+ const head=document.createElement('tr');
+ table.Columns.forEach((name,i)=>{const th=document.createElement('th'), b=make('button',name+(sort===i?(dir===1?' ↑':' ↓'):''));
+ b.onclick=()=>{dir=sort===i?-dir:1;sort=i;page=0;render()};th.append(b);head.append(th)});
+ by('head').replaceChildren(head);by('body').replaceChildren();
+ for(const row of rows.slice(page*size,(page+1)*size)){const tr=document.createElement('tr');row.forEach((v,i)=>tr.append(make('td',display(v,i))));by('body').append(tr)}
+ const pages=Math.max(1,Math.ceil(rows.length/size));
+ by('prev').disabled=page===0;by('next').disabled=page+1>=pages;text('page',(page+1)+' / '+pages);
+ text('caption',fmt(rows.length)+' résultat(s) sur '+fmt(table.Rows.length)+' ligne(s) affichable(s) · '+fmt(table.Count)+' collectée(s)'+(table.Count>table.Rows.length?' · Aperçu limité aux premières lignes. Utiliser le CSV pour la suite.':''));
+ by('scroll').scrollTop=0
+}
+function filters(){
+ const col=by('column').value;by('filter').replaceChildren(new Option('Toutes',''));
+ if(col!==''){const values=new Set(table.Rows.map(r=>display(r[col],col)).filter(Boolean));[...values].sort(collator.compare).forEach(v=>by('filter').add(new Option(v,v)))}
+ page=0;render()
+}
+function selectView(){table=tables[by('view').value];sort=-1;dir=1;by('search').value='';by('column').replaceChildren(new Option('Toutes',''));table.Columns.forEach((v,i)=>by('column').add(new Option(v,i)));filters()}
+by('view').onchange=selectView;by('column').onchange=filters;by('filter').onchange=by('search').oninput=()=>{page=0;render()};
+by('prev').onclick=()=>{page--;render()};by('next').onclick=()=>{page++;render()};by('view').value=partial?'3':'1';selectView()
+</script></body></html>
