@@ -8,7 +8,7 @@ PowerShell scripts for Microsoft Entra ID administration, configuration inventor
 
 Read-only directory role inventory with optional PIM schedules, direct group membership and user checks. Eight CSVs and an offline French HTML report.
 
-- **Version:** `1.0.0-rc.2`
+- **Version:** `1.0.0-rc.3`
 - **Requirements:** Windows PowerShell 5.1 or PowerShell 7 with Microsoft.Graph.Authentication and RoleManagement.Read.Directory. See the [README](./Export-EntraPrivilegedAccessReport/README.md) for optional permissions, [tests](./Export-EntraPrivilegedAccessReport/tests/) and [changelog](./Export-EntraPrivilegedAccessReport/CHANGELOG.md).
 
 ### [Export-EntraCompanyBranding.ps1](./Export-EntraCompanyBranding/Export-EntraCompanyBranding.ps1)

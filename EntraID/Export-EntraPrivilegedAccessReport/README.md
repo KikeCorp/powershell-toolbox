@@ -1,6 +1,6 @@
 # Export-EntraPrivilegedAccessReport
 
-**1.0.0-rc.2** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
+**1.0.0-rc.3** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
 
 ## Prerequisites
 
@@ -67,7 +67,7 @@ try {
 | 05-PrivilegedUsers | One observed user. Counts paths separately for active and eligible assignments. Labels are deduplicated and omit scopes. Use 02 through 04 to verify scope and overlapping paths. |
 | 06-ServicePrincipals | One observed role link per service principal, not OAuth permissions. |
 | 07-Review | Disabled users, guests, unbounded assignments, unmatched schedules and coverage notes. Investigate before taking action. |
-| 08-CollectionErrors | Collection gaps. A partial report is written and the script throws. A failed group enumeration discards that group's partial member list. |
+| 08-CollectionErrors | Collection gaps. A partial report is written and the script throws by default. A failed group enumeration discards that group's partial member list. |
 
 NotCollected means the option was omitted. Unknown means the value could not be established. NoExpiry requires an explicit null end date. Times are UTC. A snapshot can change between requests. Group membership is current, not a reconstruction of past access. Active and eligible counts must never be added as unique users. An account state does not establish effective access.
 
@@ -79,6 +79,14 @@ If an assigned role is absent from the catalog, the script requests its definiti
 
 For Members issues, Unknown means that direct membership could not be enumerated. NoMembersReturned means Graph returned an empty list. Review the HTTP status and Graph error code in Reason when available. A 403 warrants checking consent, the delegated role and group visibility. A 404 requires checking the referenced object and its visibility in the same tenant. Neither proves deletion. Do not grant additional access solely because a report is partial. Share only aggregated Stage and Reason values for troubleshooting.
 
+## Microsoft 365 support groups
+
+Microsoft documents cross-tenant group assignments during [support case handling](https://learn.microsoft.com/en-us/microsoft-365/admin/support-diagnostic-information-collection?view=o365-worldwide). A group name or a 404 alone cannot establish the origin or legitimacy of an assignment.
+
+With -ExpandGroups, a membership HTTP 404 triggers a read of the group ID. Only a second 404 on an assignment with the resolved Microsoft 365 Support Engineer role ID qualifies for SupportGroupUnresolved in CSV 04. Check CSV 07, SupportMembers in CSV 08, support cases and Entra audit events. The assignment remains visible and the member count is unknown.
+
+After review, -AllowUnresolvedSupportGroups lets a scheduled run return with a warning only when these are the sole gaps. The report remains PARTIEL and Partial is true. Always inspect CollectionErrors and UnresolvedSupportGroups. Other errors still throw, including a 403, a locally readable group with missing members or another role on the same inaccessible group. This option grants no permissions and performs no writes.
+
 ## Validation
 
 ~~~powershell
@@ -86,7 +94,7 @@ pwsh -NoProfile -File ./tests/Run-Tests.ps1
 powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-37 offline checks with simulated Graph responses. Tested with PowerShell 7.4.19 and Chromium. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
+45 offline checks with simulated Graph responses. Tested with PowerShell 7.4.19 and Chromium. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
 
 ## Microsoft references
 

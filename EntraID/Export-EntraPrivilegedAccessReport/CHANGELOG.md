@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.3
+
+- Check group visibility after a membership 404. Distinguish unresolved Microsoft 365 Support Engineer assignments while retaining all coverage gaps.
+- Add optional warning-only return for isolated support gaps. Strict default retained. Add eight offline checks.
+
 ## 1.0.0-rc.2
 
 - Normalize catalog keys to strings. Look up missing role definitions by exact ID and cache both successes and failures.

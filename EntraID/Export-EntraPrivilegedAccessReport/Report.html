@@ -22,7 +22,7 @@ tr:nth-child(even){background:#f5f9fa}tr:hover{background:#e2f6f1}nav{display:fl
 #caption,footer{font-size:13px;color:#465c6a}#notice{background:#fff0dd;border-left:4px solid #c65412;padding:12px}
 @media(max-width:600px){#state{float:none;display:inline-block}small{display:block;margin-top:12px}main{width:96%}section{padding:10px}}
 </style></head>
-<body><header><span id="state"></span><small>KIKECORP / ENTRA ID · 1.0.0-rc.2</small>
+<body><header><span id="state"></span><small>KIKECORP / ENTRA ID · 1.0.0-rc.3</small>
 <h1>Rôles administratifs Entra ID</h1><p id="tenant"></p><p id="scope"></p></header>
 <main><p id="notice" hidden></p><div id="cards"></div>
 <section><form onsubmit="return false">
@@ -46,7 +46,7 @@ const fmt=n=>n.toLocaleString('fr-FR'), partial=tables[8].Count>0;
 text('state',partial?'PARTIEL':'COLLECTE TERMINÉE');
 text('tenant','Tenant '+data.Tenant+' · '+data.UTC+' · '+data.Mode);
 text('scope',['PIM','Groupes','Comptes'].map((v,i)=>v+' '+([data.Pim,data.Groups,data.Users][i]?'· demandé':'· non collecté')).join('   /   '));
-if(partial){by('state').className='alert';by('notice').hidden=false;text('notice','Des données manquent. Consulter la vue 08 avant d’interpréter les compteurs.')}
+if(partial){by('state').className='alert';by('notice').hidden=false;text('notice','Des données manquent. Consulter la vue 08 avant d’interpréter les compteurs.'+(data.SupportGaps?' Groupes du rôle Microsoft 365 Support Engineer non résolus : '+data.SupportGaps+'. Membres inconnus. Vérifier les tickets et les journaux Entra.':''))}
 for(const [title,count,warn] of [['Attributions actives',tables[2].Count],['Éligibilités',data.Pim?(partial?'À vérifier':tables[3].Count):'—'],['Utilisateurs repérés',tables[5].Count],['Liens applicatifs',tables[6].Count],['À examiner',tables[7].Count,true],['Erreurs de collecte',tables[8].Count,true]]){
  const card=make('article',title);if(warn&&count)card.className='warn';card.append(make('strong',fmt(count)));by('cards').append(card)
 }

@@ -19,8 +19,10 @@ function Get-MgContext { @{TenantId=$tenant;Environment='Global';AuthType=$test.
 function Invoke-MgGraphRequest($Method,$Uri,$OutputType,$ErrorAction) {
     $test.Calls++
     if ($Method -ne 'GET' -or !$Uri.StartsWith('https://graph.microsoft.com/v1.0/')) { $test.Unsafe=$true; throw 'Unexpected request' }
+    $supportId='00cf5c54-4693-4f59-a0ac-ab79ef0a974d'
     switch -Wildcard ($Uri) {
         '*/roleDefinitions/*' {
+            if ($Uri.EndsWith($supportId)) { return @{id=$supportId;displayName='Microsoft 365 Support Engineer'} }
             $test.Lookups++
             if ($test.Case -eq 'Role404') { throw 'HTTP/1.1 404 {"error":{"code":"Request_ResourceNotFound","message":"private-data"}}' }
             if ($test.Case -eq 'RoleMismatch') { return @{id='wrong';displayName='Wrong'} }
@@ -34,6 +36,12 @@ function Invoke-MgGraphRequest($Method,$Uri,$OutputType,$ErrorAction) {
         '*/page2' { return @{value=@(@{id='role2';displayName='Reader';isBuiltIn=$true})} }
         '*/roleAssignments[?]*' {
             if ($test.Case -eq 'Missing') { return @{} }
+            if ($test.Case -like 'Support*') {
+                $link=New-Link F $team
+                $link.roleDefinitionId=$supportId
+                if ($test.Case -eq 'SupportMixed') { return @{value=@($link,(New-Link G $team))} }
+                return @{value=@($link)}
+            }
             return @{value=@((New-Link A $person '/administrativeUnits/unit1'),(New-Link B $team),(New-Link C $sp))}
         }
         '*/roleAssignmentScheduleInstances' {
@@ -52,6 +60,8 @@ function Invoke-MgGraphRequest($Method,$Uri,$OutputType,$ErrorAction) {
         }
         '*/members' {
             $test.Groups++
+            if ($test.Case -eq 'Support403') { throw 'HTTP/1.1 403' }
+            if ($test.Case -like 'Support*') { throw 'HTTP/1.1 404' }
             if ($test.Case -eq 'Members') { throw 'HTTP/1.1 403 {"error":{"code":"Authorization_RequestDenied","message":"private-data"}}' }
             if ($test.Case -eq 'Empty') { return @{value=@()} }
             return @{value=@($person)}
@@ -59,6 +69,10 @@ function Invoke-MgGraphRequest($Method,$Uri,$OutputType,$ErrorAction) {
         '*/users/*' {
             $test.Profiles++
             return @{id=$person.id;displayName='Camille';userType='Guest';accountEnabled=$false;userPrincipalName='camille@example.invalid'}
+        }
+        '*/groups/*' {
+            if ($test.Case -eq 'SupportLocal') { return @{id=$team.id} }
+            throw 'HTTP/1.1 404'
         }
         default { throw 'Unexpected URI' }
     }
@@ -132,6 +146,20 @@ try {
             Assert-True ((Read-Rows 4)[0].Status -eq 'Unknown') 'failed group is not empty'
             Assert-True (!(Get-Content $result.Report -Raw).Contains('private-data')) 'raw message excluded'
         }
+    }
+    $test.Case='Support'
+    $result=& $tool @params -ExpandGroups -AllowUnresolvedSupportGroups
+    Assert-True ($result.Partial -and $result.UnresolvedSupportGroups -eq 1) 'support exception stays partial'
+    Assert-True ((Read-Rows 4).Status -eq 'SupportGroupUnresolved') 'unknown support membership'
+    Assert-True ((Read-Rows 8).Stage -eq 'SupportMembers') 'support gap retained'
+    Assert-True ($result.Active -eq 1 -and $result.Users -eq 0) 'preserve group without inventing users'
+    foreach ($case in 'Support','SupportLocal','Support403','SupportMixed') {
+        $test.Case=$case
+        $blocked=$false
+        $allow=$case -ne 'Support'
+        try { $null=& $tool @params -ExpandGroups -AllowUnresolvedSupportGroups:$allow }
+        catch { $blocked=$_.Exception.Message -like 'Incomplete collection*' }
+        Assert-True $blocked "strict or unrelated failure $case"
     }
     Assert-True (!$test.Unsafe) 'GET and URL boundary'
     Write-Host "$($test.Count) checks passed"

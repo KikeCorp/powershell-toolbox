@@ -16,6 +16,9 @@
 .PARAMETER ExpandGroups
     Include current direct group members. Requires GroupMember.Read.All.
     Graph v1.0 can omit service principals from this collection.
+.PARAMETER AllowUnresolvedSupportGroups
+    Allow a partial return only for double 404 errors on Microsoft 365 Support
+    Engineer groups. CSV 08, the HTML warning and unknown memberships remain.
 .PARAMETER CheckUsers
     Read user type, UPN and account state. Requires User.Read.All.
 .PARAMETER PreviewRows
@@ -30,9 +33,9 @@
     Add user checks, group members and PIM schedules.
 .OUTPUTS
     System.Management.Automation.PSCustomObject
-    Report path and counts. A partial run writes the report and then throws.
+    Report path and counts. Partial runs throw by default.
 .NOTES
-    Version: 1.0.0-rc.2
+    Version: 1.0.0-rc.3
     Author: KikeCorp
     Requires Microsoft.Graph.Authentication and RoleManagement.Read.Directory.
     Check consent, delegated roles and licensing in README.md.
@@ -47,6 +50,7 @@ param(
     [switch]$IncludePim,
     [switch]$ExpandGroups,
     [switch]$CheckUsers,
+    [switch]$AllowUnresolvedSupportGroups,
     [ValidateRange(1,10000)][int]$PreviewRows=1000
 )
 $ErrorActionPreference='Stop'
@@ -76,6 +80,8 @@ $schemas=[ordered]@{
 $tables=[ordered]@{}
 $writers=@{}
 $groups=@{}
+$supportRoleId='00cf5c54-4693-4f59-a0ac-ab79ef0a974d'
+$supportGaps=@{}
 $users=@{}
 $roles=@{}
 $schedules=@{}
@@ -274,13 +280,40 @@ function Write-Assignment($assignment,$access) {
                 $gid=[guid]$key
                 $result.Members=@(Get-GraphList "$graph/groups/$gid/members")
                 $result.State='NoMembersReturned'
-            } catch { $result.State='Unknown'; Add-Issue Members $key ("Group membership incomplete: " + (Get-FailureCode $_)) }
+            } catch {
+                $result.State='Unknown'
+                $result.Failure=Get-FailureCode $_
+                if ($result.Failure -match '^HTTP 404\b') {
+                    try {
+                        $null=Get-GraphData "$graph/groups/${gid}?`$select=id"
+                    } catch {
+                        $lookup=Get-FailureCode $_
+                        $result.Failure+=". Group lookup: $lookup"
+                        $result.Double404=$lookup -match '^HTTP 404\b'
+                    }
+                }
+            }
             Write-Row 7 @('GroupCoverage',$key,'Direct members only. Graph v1.0 may omit service principals.')
         }
     }
     $g=$groups[$key]
+    # Classify each assignment separately: one group can have multiple roles.
+    $status=$g.State
+    if ($status -eq 'Unknown') {
+        if ($g.Double404 -and $rid -eq $supportRoleId -and $roles[$rid] -ne $rid) {
+            $status='SupportGroupUnresolved'
+            if (!$supportGaps.ContainsKey($key)) {
+                $supportGaps[$key]=$true
+                Add-Issue SupportMembers $key $g.Failure
+                Write-Row 7 @('SupportGroupUnresolved',$key,'Check support cases and Entra audit logs. External origin unverified. Members unknown.')
+            }
+        } elseif (!$g.Reported) {
+            $g.Reported=$true
+            Add-Issue Members $key ("Group membership incomplete: " + $g.Failure)
+        }
+    }
     $prefix=@($access,$label,$rid,$scope,$appScope,$key,$obj.displayName)
-    if (!$g.Members.Count) { Write-Row 4 ($prefix+@('','','',$g.State,$assignment.id)) }
+    if (!$g.Members.Count) { Write-Row 4 ($prefix+@('','','',$status,$assignment.id)) }
     foreach ($m in $g.Members) {
         Write-Row 4 ($prefix+@($m.id,(Get-Kind $m),$m.displayName,'DirectMember',$assignment.id))
         Add-Principal $m $key
@@ -328,10 +361,13 @@ try {
     }
 } finally { foreach ($writer in $writers.Values) { $writer.Dispose() } }
 $payload=@{Tenant=$TenantId.ToString();UTC=$started.ToString('o');Mode=[string]$context.AuthType
-    Pim=[bool]$IncludePim;Groups=[bool]$ExpandGroups;Users=[bool]$CheckUsers;Tables=$tables}
+    SupportGaps=$supportGaps.Count;Pim=[bool]$IncludePim;Groups=[bool]$ExpandGroups;Users=[bool]$CheckUsers;Tables=$tables}
 $json=ConvertTo-Json -InputObject $payload -Depth 9 -Compress
 $json=$json.Replace('&','\u0026').Replace('<','\u003c').Replace('>','\u003e')
 $path=Join-Path $folder 'Entra-PrivilegedAccessReport.html'
 [IO.File]::WriteAllText($path,$template.Replace('<!--DATA-->',$json),[Text.UTF8Encoding]::new($false))
-[pscustomobject]@{Report=$path;Active=$tables['2'].Count;Users=$users.Count;CollectionErrors=$tables['8'].Count}
-if ($tables['8'].Count) { throw "Incomplete collection. See 08-CollectionErrors.csv in $folder" }
+[pscustomobject]@{Report=$path;Active=$tables['2'].Count;Users=$users.Count;CollectionErrors=$tables['8'].Count;UnresolvedSupportGroups=$supportGaps.Count;Partial=($tables['8'].Count -gt 0)}
+if ($supportGaps.Count) {
+    Write-Warning "Partial report: $($supportGaps.Count) unresolved support group(s). Check CSV 04, 07 and 08."
+}
+if ($tables['8'].Count -and !($AllowUnresolvedSupportGroups -and $tables['8'].Count -eq $supportGaps.Count)) { throw "Incomplete collection. See 08-CollectionErrors.csv in $folder" }
