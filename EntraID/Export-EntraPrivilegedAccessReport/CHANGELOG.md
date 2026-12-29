@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0
+
+- Promote RC4 with unchanged collection and reporting logic. Update version labels and validation notes.
+- Document the delegated PowerShell 7.7.1 test and remaining coverage limits. All eight CSVs matched the previous RC3 snapshot.
+
 ## 1.0.0-rc.4
 
 - Summarize all collected active assignments by role and principal type, before truncating HTML previews.

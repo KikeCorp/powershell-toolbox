@@ -1,6 +1,6 @@
 # Export-EntraPrivilegedAccessReport
 
-**1.0.0-rc.4** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
+**1.0.0** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
 
 ## Prerequisites
 
@@ -98,7 +98,11 @@ pwsh -NoProfile -File ./tests/Run-Tests.ps1
 powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-50 offline checks with simulated Graph responses. Tested with PowerShell 7.4.19 and Chromium. A local replay based on RC3 exports preserved all eight CSV datasets. RC4 has not been run against live Graph. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
+Version 1.0.0 retains RC4 collection and reporting logic. All 50 offline checks passed on PowerShell 7.4.19 with simulated Graph responses. Chromium checks covered all eight views, the role summary and coverage warnings.
+
+A live delegated RC4 run on PowerShell 7.7.1 with -ExpandGroups and -CheckUsers produced eight CSV files byte-identical to the previous RC3 run. HTML totals matched the exports. Three unresolved support groups left the report partial with no other collection errors. PIM was disabled for the run.
+
+Verify Windows PowerShell 5.1, live PIM schedules, locally readable role groups, certificate authentication and large directories before relying on these scenarios. Compare against the Entra admin center for the same scope and time.
 
 ## Microsoft references
 

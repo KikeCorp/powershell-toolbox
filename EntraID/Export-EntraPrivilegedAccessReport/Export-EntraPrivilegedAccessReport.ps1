@@ -35,7 +35,7 @@
     System.Management.Automation.PSCustomObject
     Report path and counts. Partial runs throw by default.
 .NOTES
-    Version: 1.0.0-rc.4
+    Version: 1.0.0
     Author: KikeCorp
     Requires Microsoft.Graph.Authentication and RoleManagement.Read.Directory.
     Check consent, delegated roles and licensing in README.md.
