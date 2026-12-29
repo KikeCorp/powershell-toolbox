@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.2
+
+- Normalize catalog keys to strings. Look up missing role definitions by exact ID and cache both successes and failures.
+- Preserve assignments and partial status. Distinguish membership errors from empty groups and report available HTTP and Graph codes without raw responses.
+- Extend offline tests to 37 checks.
+
 ## 1.0.0-rc.1
 
 - Add directory role inventory with optional schedule correlation, direct group membership and user state checks.

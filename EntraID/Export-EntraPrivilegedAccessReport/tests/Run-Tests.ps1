@@ -3,6 +3,7 @@ param([string]$KeepSample)
 $ErrorActionPreference='Stop'
 $tool=Join-Path (Split-Path $PSScriptRoot) 'Export-EntraPrivilegedAccessReport.ps1'
 $test=@{Count=0;Mode='Delegated';Case='Full';Groups=0;Profiles=0;Calls=0}
+$missingRole=[guid]::NewGuid().ToString()
 $tenant=[guid]::NewGuid().ToString()
 function New-ObjectStub($Type,$Name) {
     @{id=[guid]::NewGuid().ToString();displayName=$Name;'@odata.type'="#microsoft.graph.$Type"}
@@ -11,7 +12,7 @@ $person=New-ObjectStub user 'Camille'
 $team=New-ObjectStub group 'Support'
 $sp=New-ObjectStub servicePrincipal '=Demo</script>'
 function New-Link($Id,$Principal,$Scope='/') {
-    @{id=$Id;principal=$Principal;principalId=$Principal.id;directoryScopeId=$Scope;roleDefinitionId='role1'
+    @{id=$Id;principal=$Principal;principalId=$Principal.id;directoryScopeId=$Scope;roleDefinitionId=$(if ($test.Case -like 'Role*') { $missingRole } else { 'role1' })
         assignmentType='Assigned';memberType='Direct';startDateTime='2026-01-01T10:00:00+01:00';endDateTime=$null}
 }
 function Get-MgContext { @{TenantId=$tenant;Environment='Global';AuthType=$test.Mode} }
@@ -19,6 +20,12 @@ function Invoke-MgGraphRequest($Method,$Uri,$OutputType,$ErrorAction) {
     $test.Calls++
     if ($Method -ne 'GET' -or !$Uri.StartsWith('https://graph.microsoft.com/v1.0/')) { $test.Unsafe=$true; throw 'Unexpected request' }
     switch -Wildcard ($Uri) {
+        '*/roleDefinitions/*' {
+            $test.Lookups++
+            if ($test.Case -eq 'Role404') { throw 'HTTP/1.1 404 {"error":{"code":"Request_ResourceNotFound","message":"private-data"}}' }
+            if ($test.Case -eq 'RoleMismatch') { return @{id='wrong';displayName='Wrong'} }
+            return @{id=$missingRole;displayName='Recovered'}
+        }
         '*/roleDefinitions' {
             $next='https://graph.microsoft.com/v1.0/page2'
             if ($test.Case -eq 'BadHost') { $next='https://example.invalid/page2' }
@@ -45,7 +52,8 @@ function Invoke-MgGraphRequest($Method,$Uri,$OutputType,$ErrorAction) {
         }
         '*/members' {
             $test.Groups++
-            if ($test.Case -eq 'Members') { throw 'Mock 403' }
+            if ($test.Case -eq 'Members') { throw 'HTTP/1.1 403 {"error":{"code":"Authorization_RequestDenied","message":"private-data"}}' }
+            if ($test.Case -eq 'Empty') { return @{value=@()} }
             return @{value=@($person)}
         }
         '*/users/*' {
@@ -97,7 +105,16 @@ try {
     Assert-True ($test.Calls -eq 3 -and $result.Active -eq 3) 'basic app-only and preview'
     Assert-True ((Read-Rows 4).Status -eq 'NotCollected') 'no group lookup'
     Assert-True ((Read-Rows 5).AccountEnabled -eq 'NotCollected') 'no user lookup'
-    foreach ($case in 'Denied','Members','BadHost','Mismatch','Missing') {
+    $test.Case='Empty'
+    $result=& $tool @params -ExpandGroups
+    Assert-True ((Read-Rows 4).Status -eq 'NoMembersReturned') 'empty group is not an error'
+    $test.Case='RoleRecovered'
+    $test.Lookups=0
+    $result=& $tool @params
+    Assert-True ($test.Lookups -eq 1 -and @(Read-Rows 1).Count -eq 3) 'cache direct lookup and catalog recovery'
+    Assert-True (@((Read-Rows 2) | Where-Object Role -eq 'Recovered').Count -eq 3) 'all assignment labels recovered'
+    foreach ($case in 'Denied','Members','BadHost','Mismatch','Missing','Role404','RoleMismatch') {
+        $test.Lookups=0
         $test.Case=$case
         $partial=$false
         $out=[Collections.Generic.List[object]]::new()
@@ -105,6 +122,16 @@ try {
         catch { $partial=$_.Exception.Message -like 'Incomplete collection*' }
         $result=$out[0]
         Assert-True ($partial -and @(Read-Rows 8).Count -gt 0) "partial $case"
+        if ($case -eq 'Role404') {
+            Assert-True ($test.Lookups -eq 1 -and @(Read-Rows 8).Count -eq 1) 'single failure per missing role'
+            Assert-True ((Read-Rows 8).Reason -like '*404*Request_ResourceNotFound*') 'role diagnostics'
+            Assert-True (@(Read-Rows 2).Count -eq 3 -and (Read-Rows 2)[0].Role -eq $missingRole) 'preserve unresolved assignments'
+        }
+        if ($case -eq 'Members') {
+            Assert-True ((Read-Rows 8).Reason -like '*403*Authorization_RequestDenied*') 'group diagnostics'
+            Assert-True ((Read-Rows 4)[0].Status -eq 'Unknown') 'failed group is not empty'
+            Assert-True (!(Get-Content $result.Report -Raw).Contains('private-data')) 'raw message excluded'
+        }
     }
     Assert-True (!$test.Unsafe) 'GET and URL boundary'
     Write-Host "$($test.Count) checks passed"

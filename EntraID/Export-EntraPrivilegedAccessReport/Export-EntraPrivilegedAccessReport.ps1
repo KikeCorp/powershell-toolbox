@@ -32,7 +32,7 @@
     System.Management.Automation.PSCustomObject
     Report path and counts. A partial run writes the report and then throws.
 .NOTES
-    Version: 1.0.0-rc.1
+    Version: 1.0.0-rc.2
     Author: KikeCorp
     Requires Microsoft.Graph.Authentication and RoleManagement.Read.Directory.
     Check consent, delegated roles and licensing in README.md.
@@ -98,6 +98,22 @@ function Write-Row {
 function Add-Issue($Stage,$ObjectId,$Reason) {
     Write-Row 8 @($Stage,$ObjectId,$Reason)
 }
+function Get-FailureCode($Record) {
+    # Never export Graph bodies, URLs, headers, tokens or exception messages.
+    $status=[string]$Record.Exception.Response.StatusCode.value__
+    if (!$status) { $status=[string]$Record.Exception.Response.StatusCode }
+    if (!$status) { $status=[string]$Record.Exception.StatusCode }
+    $raw=[string]$Record.ErrorDetails.Message + ' ' + [string]$Record.Exception.Message
+    if ($status -notmatch '^[45]\d\d$' -and $raw -match '(?i)(?:HTTP(?:/\d(?:\.\d)?)?|status(?: code)?[: ]*)\s+([45]\d\d)\b') { $status=$Matches[1] }
+    $items=@()
+    if ($status -match '^[45]\d\d$') { $items+="HTTP $status" }
+    if ($raw -match '"code"\s*:\s*"([a-zA-Z][a-zA-Z0-9_.-]{0,80})"') { $items+="Graph $($Matches[1])" }
+    if ($Record.Exception.Message -in 'Unexpected Graph URL.','Invalid Graph response.','Repeated page.','Missing collection.','Invalid role response.') {
+        $items+=$Record.Exception.Message
+    }
+    if (!$items.Count) { $items+=$Record.Exception.GetType().Name }
+    $items -join ' / '
+}
 function Get-GraphData([string]$Uri) {
     if (!$Uri.StartsWith("$graph/",[StringComparison]::Ordinal)) { throw 'Unexpected Graph URL.' }
     for ($attempt=0;$attempt -lt 3;$attempt++) {
@@ -131,7 +147,7 @@ function Get-GraphList([string]$Uri) {
 }
 function Read-Collection($Path,$Stage,$Key) {
     try { Get-GraphList "$graph/$Path" }
-    catch { Add-Issue $Stage $Key 'Collection incomplete. Check access, licensing and pagination.' }
+    catch { Add-Issue $Stage $Key ("Collection incomplete: " + (Get-FailureCode $_)) }
 }
 function Format-Utc($Value) {
     if ($null -eq $Value) { return '' }
@@ -179,13 +195,33 @@ function Add-Principal($Object,$ViaGroup) {
     }
     $users[$key][$access].Add($label)
 }
+function Register-Role($Role) {
+    $id=[string]$Role.id
+    $roles[$id]=[string]$Role.displayName
+    Write-Row 1 @($Role.displayName,$id,$Role.isBuiltIn,$Role.isEnabled,$Role.templateId)
+}
+function Resolve-Role([string]$Id) {
+    # Check the canonical ID, never infer a name from a similar ID or role title.
+    if (!$roles.ContainsKey($Id)) {
+        try {
+            $guid=[guid]$Id
+            $role=Get-GraphData "$graph/roleManagement/directory/roleDefinitions/$guid"
+            if ([string]$role.id -ne $Id -or !$role.displayName) { throw 'Invalid role response.' }
+            Register-Role $role
+            Write-Row 7 @('RoleResolvedById',$Id,'Definition recovered by direct lookup')
+        } catch {
+            $roles[$Id]=$Id
+            Add-Issue Roles $Id ("Definition absent from catalog. Lookup failed: " + (Get-FailureCode $_))
+        }
+    }
+    $roles[$Id]
+}
 function Write-Assignment($assignment,$access) {
     $key=[string]$assignment.principalId
     $rid=[string]$assignment.roleDefinitionId
     $scope=[string]$assignment.directoryScopeId
     $appScope=[string]$assignment.appScopeId
-    $label=$roles[$rid]
-    if (!$label) { $label=$rid; Add-Issue Roles $rid 'Missing role definition' }
+    $label=Resolve-Role $rid
     if (!$assignment.id -or !$key -or (!$scope -and !$appScope)) { Add-Issue Assignment $assignment.id 'Missing identity or scope' }
     $obj=$assignment.principal
     if (!$obj -or $obj.id -ne $key) {
@@ -238,7 +274,7 @@ function Write-Assignment($assignment,$access) {
                 $gid=[guid]$key
                 $result.Members=@(Get-GraphList "$graph/groups/$gid/members")
                 $result.State='NoMembersReturned'
-            } catch { $result.State='Unknown'; Add-Issue Members $key 'Group membership incomplete' }
+            } catch { $result.State='Unknown'; Add-Issue Members $key ("Group membership incomplete: " + (Get-FailureCode $_)) }
             Write-Row 7 @('GroupCoverage',$key,'Direct members only. Graph v1.0 may omit service principals.')
         }
     }
@@ -264,8 +300,7 @@ try {
     $base='roleManagement/directory'
     foreach ($r in (Read-Collection "$base/roleDefinitions" Definitions $TenantId)) {
         if (!$r.id -or !$r.displayName) { Add-Issue Definitions $r.id 'Invalid definition'; continue }
-        $roles[$r.id]=$r.displayName
-        Write-Row 1 @($r.displayName,$r.id,$r.isBuiltIn,$r.isEnabled,$r.templateId)
+        Register-Role $r
     }
     if (!$roles.Count) { Add-Issue Definitions $TenantId 'Empty role catalog' }
     if ($IncludePim) {

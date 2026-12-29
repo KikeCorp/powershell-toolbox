@@ -1,6 +1,6 @@
 # Export-EntraPrivilegedAccessReport
 
-**1.0.0-rc.1** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
+**1.0.0-rc.2** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
 
 ## Prerequisites
 
@@ -73,6 +73,12 @@ NotCollected means the option was omitted. Unknown means the value could not be 
 
 HTML filtering and sorting cover the first 1000 rows per view by default. Change -PreviewRows from 1 to 10000. CSVs include all collected rows and prefix potential spreadsheet formulas with an apostrophe. Retry handling is bounded for 429, 502, 503 and 504. Review failed runs before retrying.
 
+## Troubleshooting partial reports
+
+If an assigned role is absent from the catalog, the script requests its definition once by ID. A successful response must contain the same ID and a display name. CSV 01 includes recovered roles and CSV 07 records RoleResolvedById. Unresolved IDs stay visible on every assignment, with one Roles issue per missing ID in CSV 08. Do not equate role definition IDs with similarly named roles.
+
+For Members issues, Unknown means that direct membership could not be enumerated. NoMembersReturned means Graph returned an empty list. Review the HTTP status and Graph error code in Reason when available. A 403 warrants checking consent, the delegated role and group visibility. A 404 requires checking the referenced object and its visibility in the same tenant. Neither proves deletion. Do not grant additional access solely because a report is partial. Share only aggregated Stage and Reason values for troubleshooting.
+
 ## Validation
 
 ~~~powershell
@@ -80,10 +86,11 @@ pwsh -NoProfile -File ./tests/Run-Tests.ps1
 powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-Offline Graph fixtures only. Tested with PowerShell 7.4.19 and Chromium. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
+37 offline checks with simulated Graph responses. Tested with PowerShell 7.4.19 and Chromium. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
 
 ## Microsoft references
 
+- [Get a role definition by ID](https://learn.microsoft.com/en-us/graph/api/unifiedroledefinition-get?view=graph-rest-1.0)
 - [Role definitions](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-1.0)
 - [Role assignments](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignments?view=graph-rest-1.0)
 - [Assignment instances](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignmentscheduleinstances?view=graph-rest-1.0)
