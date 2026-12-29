@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.4
+
+- Summarize all collected active assignments by role and principal type, before truncating HTML previews.
+- Separate support visibility gaps from other collection errors and preserve strict failure defaults. Record the PowerShell version in HTML and the returned object.
+- Extend offline tests to 50 checks. CSV schemas are unchanged.
+
 ## 1.0.0-rc.3
 
 - Check group visibility after a membership 404. Distinguish unresolved Microsoft 365 Support Engineer assignments while retaining all coverage gaps.

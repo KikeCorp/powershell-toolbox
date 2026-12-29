@@ -35,7 +35,7 @@
     System.Management.Automation.PSCustomObject
     Report path and counts. Partial runs throw by default.
 .NOTES
-    Version: 1.0.0-rc.3
+    Version: 1.0.0-rc.4
     Author: KikeCorp
     Requires Microsoft.Graph.Authentication and RoleManagement.Read.Directory.
     Check consent, delegated roles and licensing in README.md.
@@ -82,6 +82,7 @@ $writers=@{}
 $groups=@{}
 $supportRoleId='00cf5c54-4693-4f59-a0ac-ab79ef0a974d'
 $supportGaps=@{}
+$roleSummary=@{}
 $users=@{}
 $roles=@{}
 $schedules=@{}
@@ -270,6 +271,20 @@ function Write-Assignment($assignment,$access) {
             else { throw 'Missing activation end' }
         } catch { Add-Issue Schedule $assignment.id 'Missing or invalid timing data' }
     }
+    # Aggregate before preview truncation. Group expansion must not multiply grants.
+    if ($access -eq 'Active') {
+        if (!$roleSummary.ContainsKey($rid)) {
+            $roleSummary[$rid]=@{RoleId=$rid;Role=$label;Users=0;Groups=0;Apps=0;Other=0;Total=0}
+        }
+        $summary=$roleSummary[$rid]
+        $summary.Total++
+        switch ($kind) {
+            'user' { $summary.Users++ }
+            'group' { $summary.Groups++ }
+            'servicePrincipal' { $summary.Apps++ }
+            default { $summary.Other++ }
+        }
+    }
     Write-Row $number @($label,$rid,$scope,$appScope,$kind,$key,$obj.displayName,$assignment.id,$type,$member,$start,$end,$duration)
     if ($kind -ne 'group') { Add-Principal $obj ''; return }
     if (!$groups.ContainsKey($key)) {
@@ -360,13 +375,16 @@ try {
             (($p.Active | Sort-Object -Unique) -join ' | '),(($p.Eligible | Sort-Object -Unique) -join ' | '))
     }
 } finally { foreach ($writer in $writers.Values) { $writer.Dispose() } }
-$payload=@{Tenant=$TenantId.ToString();UTC=$started.ToString('o');Mode=[string]$context.AuthType
+$runtime=$PSVersionTable.PSVersion.ToString()
+$otherErrors=$tables['8'].Count-$supportGaps.Count
+$payload=@{Runtime=$runtime;OtherErrors=$otherErrors;RoleSummary=@($roleSummary.Values | Sort-Object Role,RoleId)
+    Tenant=$TenantId.ToString();UTC=$started.ToString('o');Mode=[string]$context.AuthType
     SupportGaps=$supportGaps.Count;Pim=[bool]$IncludePim;Groups=[bool]$ExpandGroups;Users=[bool]$CheckUsers;Tables=$tables}
 $json=ConvertTo-Json -InputObject $payload -Depth 9 -Compress
 $json=$json.Replace('&','\u0026').Replace('<','\u003c').Replace('>','\u003e')
 $path=Join-Path $folder 'Entra-PrivilegedAccessReport.html'
 [IO.File]::WriteAllText($path,$template.Replace('<!--DATA-->',$json),[Text.UTF8Encoding]::new($false))
-[pscustomobject]@{Report=$path;Active=$tables['2'].Count;Users=$users.Count;CollectionErrors=$tables['8'].Count;UnresolvedSupportGroups=$supportGaps.Count;Partial=($tables['8'].Count -gt 0)}
+[pscustomobject]@{Report=$path;PowerShellVersion=$runtime;OtherErrors=$otherErrors;Active=$tables['2'].Count;Users=$users.Count;CollectionErrors=$tables['8'].Count;UnresolvedSupportGroups=$supportGaps.Count;Partial=($tables['8'].Count -gt 0)}
 if ($supportGaps.Count) {
     Write-Warning "Partial report: $($supportGaps.Count) unresolved support group(s). Check CSV 04, 07 and 08."
 }

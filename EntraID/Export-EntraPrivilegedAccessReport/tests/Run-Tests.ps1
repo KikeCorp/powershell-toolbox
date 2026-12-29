@@ -82,6 +82,11 @@ function Assert-True($Ok,$Label) {
     $test.Count++
     Write-Host "PASS $Label"
 }
+function Read-Payload {
+    $source=Get-Content $result.Report -Raw -Encoding UTF8
+    $dataBlock=[regex]::Match($source,'id="data">(.+?)</script>')
+    ConvertFrom-Json -InputObject $dataBlock.Groups[1].Value
+}
 function Read-Rows($Index) {
     $file=Get-ChildItem (Split-Path $result.Report) -Filter "0$Index-*.csv"
     Import-Csv -LiteralPath $file.FullName -Delimiter ';'
@@ -112,10 +117,15 @@ try {
     Assert-True (@(Read-Rows 8).Count -eq 0) 'complete'
     $html=Get-Content $result.Report -Raw -Encoding UTF8
     Assert-True (!$html.Contains('=Demo</script>')) 'HTML escaping'
+    $snapshot=Read-Payload
+    Assert-True ($snapshot.Runtime -eq $PSVersionTable.PSVersion.ToString()) 'runtime recorded'
+    $row=$snapshot.RoleSummary[0]
+    Assert-True ($row.Total -eq 3 -and $row.Users -eq 1 -and $row.Groups -eq 1 -and $row.Apps -eq 1) 'active only by principal kind'
     if ($KeepSample) { Copy-Item $result.Report $KeepSample }
     $test.Mode='AppOnly'
     $test.Calls=0
     $result=& $tool @params -PreviewRows 1
+    Assert-True ((Read-Payload).RoleSummary[0].Total -eq 3) 'rollup ignores preview cap'
     Assert-True ($test.Calls -eq 3 -and $result.Active -eq 3) 'basic app-only and preview'
     Assert-True ((Read-Rows 4).Status -eq 'NotCollected') 'no group lookup'
     Assert-True ((Read-Rows 5).AccountEnabled -eq 'NotCollected') 'no user lookup'
@@ -151,14 +161,19 @@ try {
     $result=& $tool @params -ExpandGroups -AllowUnresolvedSupportGroups
     Assert-True ($result.Partial -and $result.UnresolvedSupportGroups -eq 1) 'support exception stays partial'
     Assert-True ((Read-Rows 4).Status -eq 'SupportGroupUnresolved') 'unknown support membership'
+    Assert-True ($result.OtherErrors -eq 0 -and (Read-Payload).RoleSummary[0].Groups -eq 1) 'support-only coverage'
     Assert-True ((Read-Rows 8).Stage -eq 'SupportMembers') 'support gap retained'
     Assert-True ($result.Active -eq 1 -and $result.Users -eq 0) 'preserve group without inventing users'
     foreach ($case in 'Support','SupportLocal','Support403','SupportMixed') {
         $test.Case=$case
         $blocked=$false
         $allow=$case -ne 'Support'
-        try { $null=& $tool @params -ExpandGroups -AllowUnresolvedSupportGroups:$allow }
+        $capture=[Collections.Generic.List[object]]::new()
+        try { & $tool @params -ExpandGroups -AllowUnresolvedSupportGroups:$allow | ForEach-Object { $capture.Add($_) } }
         catch { $blocked=$_.Exception.Message -like 'Incomplete collection*' }
+        if ($case -eq 'SupportMixed') {
+            Assert-True ($capture[0].OtherErrors -eq 1 -and $capture[0].UnresolvedSupportGroups -eq 1) 'mixed failures separated'
+        }
         Assert-True $blocked "strict or unrelated failure $case"
     }
     Assert-True (!$test.Unsafe) 'GET and URL boundary'

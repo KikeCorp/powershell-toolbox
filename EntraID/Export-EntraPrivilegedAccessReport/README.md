@@ -1,6 +1,6 @@
 # Export-EntraPrivilegedAccessReport
 
-**1.0.0-rc.3** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
+**1.0.0-rc.4** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
 
 ## Prerequisites
 
@@ -79,6 +79,10 @@ If an assigned role is absent from the catalog, the script requests its definiti
 
 For Members issues, Unknown means that direct membership could not be enumerated. NoMembersReturned means Graph returned an empty list. Review the HTTP status and Graph error code in Reason when available. A 403 warrants checking consent, the delegated role and group visibility. A 404 requires checking the referenced object and its visibility in the same tenant. Neither proves deletion. Do not grant additional access solely because a report is partial. Share only aggregated Stage and Reason values for troubleshooting.
 
+The HTML summary groups active assignment rows by role ID and principal type across the entire collection, independent of PreviewRows. A group counts once per assignment regardless of its membership. Distinct users and PIM eligibility are separate measures.
+
+PowerShellVersion records the runtime. CollectionErrors counts all CSV 08 rows, including UnresolvedSupportGroups. OtherErrors counts the remaining issues. Amber indicates unresolved support groups and red indicates other failures. Both can occur together. Always inspect Partial and CSV 08.
+
 ## Microsoft 365 support groups
 
 Microsoft documents cross-tenant group assignments during [support case handling](https://learn.microsoft.com/en-us/microsoft-365/admin/support-diagnostic-information-collection?view=o365-worldwide). A group name or a 404 alone cannot establish the origin or legitimacy of an assignment.
@@ -94,7 +98,7 @@ pwsh -NoProfile -File ./tests/Run-Tests.ps1
 powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-45 offline checks with simulated Graph responses. Tested with PowerShell 7.4.19 and Chromium. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
+50 offline checks with simulated Graph responses. Tested with PowerShell 7.4.19 and Chromium. A local replay based on RC3 exports preserved all eight CSV datasets. RC4 has not been run against live Graph. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
 
 ## Microsoft references
 

@@ -21,10 +21,22 @@ th button{border:0;background:transparent;color:inherit;font-weight:600;white-sp
 tr:nth-child(even){background:#f5f9fa}tr:hover{background:#e2f6f1}nav{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:14px}
 #caption,footer{font-size:13px;color:#465c6a}#notice{background:#fff0dd;border-left:4px solid #c65412;padding:12px}
 @media(max-width:600px){#state{float:none;display:inline-block}small{display:block;margin-top:12px}main{width:96%}section{padding:10px}}
+#state.limited{background:#ffedbc;color:#733f00}
+#state.failed,#failure{background:#ffe5e4;color:#852021}#failure{border-left:4px solid #b42a2a;padding:12px}
+article.limited{border-top:4px solid #d88a15}article.failed{border-top:4px solid #b42a2a}
+#rollup{overflow:auto;max-height:340px}#rollup th{padding:9px 10px;white-space:nowrap}
+#rollup :is(td,th):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#rollup td:first-child{white-space:normal;min-width:170px;overflow-wrap:anywhere}
+#rollup tfoot{background:#def1f1;font-weight:bold}summary{cursor:pointer;font-size:17px;font-weight:650}
+details p{font-size:13px;color:#465c6a}
 </style></head>
-<body><header><span id="state"></span><small>KIKECORP / ENTRA ID · 1.0.0-rc.3</small>
+<body><header><span id="state"></span><small>KIKECORP / ENTRA ID · 1.0.0-rc.4</small>
 <h1>Rôles administratifs Entra ID</h1><p id="tenant"></p><p id="scope"></p></header>
-<main><p id="notice" hidden></p><div id="cards"></div>
+<main><p id="notice" hidden></p><p id="failure" hidden></p><div id="cards"></div>
+<section><details open><summary>Attributions actives par rôle et par bénéficiaire</summary>
+<p>Chaque attribution du fichier 02 compte une fois, quel que soit le nombre de membres du groupe. Les éligibilités sont exclues. Les totaux couvrent toutes les lignes collectées.</p>
+<div id="rollup"><table><thead><tr><th>Rôle</th><th>Utilisateurs</th><th>Groupes</th><th>Principaux de service</th><th>Autres</th><th>Total</th></tr></thead><tbody id="summaryRows"></tbody><tfoot id="summaryTotal"></tfoot></table></div>
+</details></section>
 <section><form onsubmit="return false">
 <label>Vue<select id="view"></select></label>
 <label>Rechercher dans la vue<input type="search" id="search" placeholder="UPN, rôle, groupe…"></label>
@@ -43,13 +55,29 @@ const by=id=>document.getElementById(id), data=JSON.parse(by('data').textContent
 const text=(id,value)=>{by(id).textContent=value};
 const make=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e};
 const fmt=n=>n.toLocaleString('fr-FR'), partial=tables[8].Count>0;
-text('state',partial?'PARTIEL':'COLLECTE TERMINÉE');
-text('tenant','Tenant '+data.Tenant+' · '+data.UTC+' · '+data.Mode);
+const other=data.OtherErrors, gaps=data.SupportGaps;
+text('state',other?'PARTIEL · ERREURS':gaps?'PARTIEL · VISIBILITÉ LIMITÉE':'COLLECTE TERMINÉE');
+by('state').className=other?'failed':gaps?'limited':'';
+text('tenant','Tenant '+data.Tenant+' · '+data.UTC+' · '+data.Mode+' · PowerShell '+data.Runtime);
 text('scope',['PIM','Groupes','Comptes'].map((v,i)=>v+' '+([data.Pim,data.Groups,data.Users][i]?'· demandé':'· non collecté')).join('   /   '));
-if(partial){by('state').className='alert';by('notice').hidden=false;text('notice','Des données manquent. Consulter la vue 08 avant d’interpréter les compteurs.'+(data.SupportGaps?' Groupes du rôle Microsoft 365 Support Engineer non résolus : '+data.SupportGaps+'. Membres inconnus. Vérifier les tickets et les journaux Entra.':''))}
-for(const [title,count,warn] of [['Attributions actives',tables[2].Count],['Éligibilités',data.Pim?(partial?'À vérifier':tables[3].Count):'—'],['Utilisateurs repérés',tables[5].Count],['Liens applicatifs',tables[6].Count],['À examiner',tables[7].Count,true],['Erreurs de collecte',tables[8].Count,true]]){
- const card=make('article',title);if(warn&&count)card.className='warn';card.append(make('strong',fmt(count)));by('cards').append(card)
+if(gaps){by('notice').hidden=false;text('notice','Groupes du rôle Microsoft 365 Support Engineer non résolus : '+gaps+'. Les attributions restent visibles, les membres sont inconnus. Vérifier les tickets et les journaux Entra. Voir 04, 07 et 08.')}
+if(other){by('failure').hidden=false;text('failure','Autres erreurs de collecte : '+other+'. Consulter la vue 08 avant d’interpréter les résultats.')}
+for(const [title,count,style] of [['Attributions actives',tables[2].Count],['Éligibilités',data.Pim?tables[3].Count:'—'],['Utilisateurs repérés',tables[5].Count],['Points à examiner',tables[7].Count],['Groupes support non résolus',gaps,'limited'],['Autres erreurs',other,'failed']]){
+ const card=make('article',title);if(style&&count)card.className=style;card.append(make('strong',fmt(count)));by('cards').append(card)
 }
+const totals=[0,0,0,0,0];
+function summaryRow(target,name,values){
+ const row=document.createElement('tr');row.append(make('td',name));
+ values.forEach(n=>row.append(make('td',fmt(n))));by(target).append(row)
+}
+const seen=new Set(),duplicates=new Set();
+for(const r of data.RoleSummary){if(seen.has(r.Role))duplicates.add(r.Role);seen.add(r.Role)}
+for(const r of data.RoleSummary){
+ const values=[r.Users,r.Groups,r.Apps,r.Other,r.Total];
+ values.forEach((v,i)=>totals[i]+=v);
+ summaryRow('summaryRows',duplicates.has(r.Role)?r.Role+' · '+r.RoleId:r.Role,values)
+}
+summaryRow('summaryTotal','Total collecté',totals);
 const names=['Catalogue des rôles','Attributions actives','Éligibilités PIM','Groupes et membres','Utilisateurs','Principaux de service','Points à examiner','Erreurs de collecte'];
 names.forEach((v,i)=>by('view').add(new Option('0'+(i+1)+' · '+v,i+1)));
 let table,sort=-1,dir=1,page=0;
