@@ -41,9 +41,9 @@
     Export matching recipient traces and their events for a specified range.
 .OUTPUTS
     System.Management.Automation.PSCustomObject
-    Report location and collection counts. Partial runs write the report then throw.
+    Report path, counts and collection time in milliseconds. Partial runs write the report then throw.
 .NOTES
-    Version: 1.0.0-rc.1
+    Version: 1.0.0
     Author: KikeCorp
     Requires ExchangeOnlineManagement 3.7.0 or later and Exchange RBAC access
     to Get-MessageTraceV2 and optionally Get-MessageTraceDetailV2.
@@ -216,6 +216,7 @@ try {
         $writers[$n]=[IO.StreamWriter]::new((Join-Path $folder "$key.csv"),$false,[Text.UTF8Encoding]::new($true))
         $writers[$n].WriteLine($schemas[$key])
     }
+    $timer=[Diagnostics.Stopwatch]::StartNew()
     $upper=$end
     while ($upper -gt $start) {
         $lower=$upper.AddDays(-9)
@@ -243,12 +244,13 @@ try {
         }
     }
 } finally { foreach ($writer in $writers.Values) { $writer.Dispose() } }
-$payload=@{Start=$start.ToString('o');End=$end.ToString('o');Runtime=$PSVersionTable.PSVersion.ToString()
+$timer.Stop()
+$payload=@{DurationMs=$timer.ElapsedMilliseconds;Start=$start.ToString('o');End=$end.ToString('o');Runtime=$PSVersionTable.PSVersion.ToString()
     Details=[bool]$IncludeDetails;Subjects=[bool]$IncludeSubject;Stats=$stats;Statuses=$statuses;Tables=$tables}
 $json=ConvertTo-Json -InputObject $payload -Depth 9 -Compress
 $json=$json.Replace('&','\u0026').Replace('<','\u003c').Replace('>','\u003e')
 $path=Join-Path $folder 'EXO-MessageTrace.html'
 [IO.File]::WriteAllText($path,$template.Replace('<!--DATA-->',$json),[Text.UTF8Encoding]::new($false))
-[pscustomobject]@{Report=$path;Traces=$tables['1'].Count;Events=$tables['2'].Count;CollectionErrors=$tables['3'].Count
+[pscustomobject]@{Report=$path;DurationMs=$timer.ElapsedMilliseconds;Traces=$tables['1'].Count;Events=$tables['2'].Count;CollectionErrors=$tables['3'].Count
     Partial=($tables['3'].Count -gt 0);Requests=$stats.Calls;Retries=$stats.Retries;Duplicates=$stats.Duplicates}
 if ($tables['3'].Count) { throw "Incomplete collection. See 03-CollectionErrors.csv in $folder" }

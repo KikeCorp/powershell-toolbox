@@ -98,6 +98,9 @@ try {
     Assert-True (!$rows[0].Subject -and !(@(Read-Rows 2)[0].Detail)) 'default masking CSV'
     Assert-True (!$html.Contains('sensitive-text') -and !$html.Contains('SUM(1,2)')) 'default masking HTML'
     Assert-True ($rows[0].ReceivedUtc -like '*Z') 'UTC'
+    Assert-True ($result.DurationMs -is [long] -and $result.DurationMs -ge 0) 'elapsed milliseconds'
+    Assert-True ($html.Contains('"DurationMs":'+$result.DurationMs)) 'HTML and output share elapsed time'
+    Assert-True ($rows[0].ReceivedUtc -eq $ending.AddMinutes(-1).ToString('o')) 'CSV retains ISO precision'
     Assert-True (!$result.Partial -and !(Read-Rows 3)) 'no issues'
     $result=& $tool @opts -RecipientAddress 'alex@example.invalid' -Status Delivered -MessageTraceId $trace -MessageId '<case@example.invalid>' -IncludeSubject -PreviewRows 1
     Get-Sample 'Escaped'
@@ -133,6 +136,7 @@ try {
         if ($case -eq 'Denied') { Assert-True ($result.Requests -eq 1 -and !(Get-Content $result.Report -Raw).Contains('PRIVATE-DATA')) 'no retry or raw error for 403' }
         if ($case -eq 'Capped') {
             Get-Sample 'Partial'
+            Assert-True ($result.DurationMs -is [long] -and $result.DurationMs -ge 0) 'partial timing'
             Assert-True ($result.Events -eq 1 -and (Read-Rows 3).Stage -eq 'DetailLimit') 'detail limit visible'
         }
     }

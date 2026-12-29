@@ -1,6 +1,6 @@
 # Export-EXOMessageTrace
 
-**1.0.0-rc.1** · Read-only Exchange Online V2 trace export for a targeted investigation. No connection management, mailbox changes or external assets.
+**1.0.0** · Read-only Exchange Online V2 trace export for a targeted investigation. No connection management, mailbox changes or external assets.
 
 ## Prerequisites and access
 
@@ -57,6 +57,10 @@ Subjects and free-text event details are omitted by default. -IncludeSubject inc
 - HTML previews default to the first 1000 rows of each table. -PreviewRows accepts 1 through 10000. Totals and CSV files include all collected rows.
 - A partial run writes its reports, emits a result object and throws. Inspect CSV 03 first. A successful empty query does not prove a message was never sent. Validation or local file errors can stop the run before report generation.
 
+## Timing and display
+
+The HTML header and date columns show UTC to the second in French day/month/year order. Sorting uses raw timestamps. CSV files retain ISO 8601 UTC timestamps with fractional seconds. DurationMs measures elapsed collection time including retries, rate-limit waits and CSV output, excluding connection setup and final HTML rendering. It is also returned for partial runs.
+
 ## Tests
 
 ~~~powershell
@@ -64,7 +68,9 @@ pwsh -NoProfile -File ./tests/Run-Tests.ps1
 powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
 ~~~
 
-32 checks passed in PowerShell 7.4.19 using synthetic responses only, including 5001 distinct traces, overlap, stalled continuation, transient failures and subject masking. Chromium was used for offline report checks. Validate Windows PowerShell 5.1, live V2 response types, UTC boundaries, high-volume continuation, throttling and event visibility in a test tenant. Compare with the Exchange admin center for a known message and recipient.
+36 offline checks passed on PowerShell 7.4.19 using synthetic responses, including 5001 distinct traces, overlap, stalled continuation, transient failures, timing and subject masking. Chromium was used for offline report checks.
+
+Two live RC1 runs on Windows PowerShell 5.1.26100.10248 and PowerShell 7.7.1 each reported 19 traces, 38 events, 20 requests and no anomalies. The intervals differed by several minutes. Only summary screenshots were compared. No row-level equivalence or duration can be inferred. The stable display changes were tested offline. Validate high-volume continuation, throttling and time boundaries in your own tenant.
 
 ## Microsoft references
 
