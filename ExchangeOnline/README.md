@@ -4,6 +4,9 @@ PowerShell scripts for Exchange Online administration and reporting.
 
 ## Scripts available
 
+### [Export-EXOMessageTrace](./Export-EXOMessageTrace/)
+
+Export filtered Exchange Online V2 traces and optional events to CSV and a French HTML report. Requires ExchangeOnlineManagement 3.7.0 or later and the appropriate Exchange RBAC permissions. See the [README](./Export-EXOMessageTrace/README.md), [changelog](./Export-EXOMessageTrace/CHANGELOG.md) and [offline tests](./Export-EXOMessageTrace/tests/).
 ### [Manage-CalendarPermission](./Manage-CalendarPermission/)
 
 Audit and export primary calendar permissions or manage individual entries using a French menu and CSV plans. Requires PowerShell 7.4+, ExchangeOnlineManagement and scoped Exchange permissions. Review [usage and pilot requirements](./Manage-CalendarPermission/README.md) before changes.
