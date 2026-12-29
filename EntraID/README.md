@@ -4,6 +4,13 @@ PowerShell scripts for Microsoft Entra ID administration, configuration inventor
 
 ## Scripts available
 
+### [Export-EntraPrivilegedAccessReport.ps1](./Export-EntraPrivilegedAccessReport/Export-EntraPrivilegedAccessReport.ps1)
+
+Read-only directory role inventory with optional PIM schedules, direct group membership and user checks. Eight CSVs and an offline French HTML report.
+
+- **Version:** `1.0.0-rc.1`
+- **Requirements:** Windows PowerShell 5.1 or PowerShell 7 with Microsoft.Graph.Authentication and RoleManagement.Read.Directory. See the [README](./Export-EntraPrivilegedAccessReport/README.md) for optional permissions, [tests](./Export-EntraPrivilegedAccessReport/tests/) and [changelog](./Export-EntraPrivilegedAccessReport/CHANGELOG.md).
+
 ### [Export-EntraCompanyBranding.ps1](./Export-EntraCompanyBranding/Export-EntraCompanyBranding.ps1)
 
 Performs a read-only export of Microsoft Entra ID Company Branding settings through Microsoft Graph v1.0, including localization profiles, available graphical assets and subscribed license inventory. Generates a standalone HTML report and structured export files for audit and documentation; it is not a validated restoration package.

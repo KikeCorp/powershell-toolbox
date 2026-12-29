@@ -1,0 +1,92 @@
+# Export-EntraPrivilegedAccessReport
+
+**1.0.0-rc.1** · Read-only Microsoft Graph v1.0 snapshot of Microsoft Entra directory roles in the Global cloud. Eight semicolon-delimited UTF-8 BOM CSVs and a standalone French HTML report. No Azure resource RBAC, application consent grants, workload roles, PIM for Groups eligibility or activation history.
+
+## Prerequisites
+
+Target Windows PowerShell 5.1 (.NET Framework 4.7.2 or newer and updated PowerShellGet) or PowerShell 7 with a compatible Microsoft.Graph.Authentication module. Keep Report.html next to the script. Supply the expected tenant GUID from an independent source. Create an access-controlled folder beforehand. Reports include privileged identities and directory IDs. Restrict access and retention and never commit real reports.
+
+| Collection | Graph permissions in delegated or application mode |
+| --- | --- |
+| Role definitions and active assignments | RoleManagement.Read.Directory |
+| -IncludePim | The same permission covers both schedule instance endpoints. Verify PIM licensing and access. |
+| -ExpandGroups | Add GroupMember.Read.All for direct members. Hidden memberships also require Member.Read.Hidden and appropriate access. |
+| -CheckUsers | Add User.Read.All for userType, userPrincipalName and accountEnabled. |
+
+Obtain administrator consent. Delegated calls also need supported directory permissions. Global Reader is one documented role common to the role and schedule reads. Prefer a suitable narrower custom role where available. PIM requires Microsoft Entra ID P2 or Microsoft Entra ID Governance. No write permission is requested. Restricted objects may expose only their ID and type.
+
+## Interactive use
+
+~~~powershell
+Install-Module Microsoft.Graph.Authentication -Scope CurrentUser
+$tenantId = [guid](Read-Host 'Expected tenant GUID')
+Connect-MgGraph -TenantId $tenantId -Scopes 'RoleManagement.Read.Directory' -ContextScope Process
+try {
+    .\Export-EntraPrivilegedAccessReport.ps1 -TenantId $tenantId -OutputDirectory C:\Audit
+} finally {
+    Disconnect-MgGraph | Out-Null
+}
+~~~
+
+For an extended review in a new process, select the options you need.
+
+~~~powershell
+$tenantId = [guid](Read-Host 'Expected tenant GUID')
+$scopes = 'RoleManagement.Read.Directory','GroupMember.Read.All','User.Read.All'
+Connect-MgGraph -TenantId $tenantId -Scopes $scopes -ContextScope Process
+try {
+    .\Export-EntraPrivilegedAccessReport.ps1 -TenantId $tenantId -OutputDirectory C:\Audit -CheckUsers -ExpandGroups -IncludePim
+} finally {
+    Disconnect-MgGraph | Out-Null
+}
+~~~
+
+## Scheduled use
+
+Grant only the required application permissions to a dedicated app registration. Restrict private key access to the scheduled identity. Set the following non-secret configuration values outside the script. Run from the script folder. Monitor nonzero exits and CSV 08.
+
+~~~powershell
+$tenantId = [guid]$env:ENTRA_TENANT_ID
+$appId = [guid]$env:ENTRA_CLIENT_ID
+Connect-MgGraph -TenantId $tenantId -ClientId $appId -CertificateThumbprint $env:ENTRA_CERT_THUMBPRINT -ContextScope Process -ErrorAction Stop
+try {
+    .\Export-EntraPrivilegedAccessReport.ps1 -TenantId $tenantId -OutputDirectory C:\Audit -ErrorAction Stop
+} finally {
+    Disconnect-MgGraph | Out-Null
+}
+~~~
+
+## Interpretation
+
+| CSV | Grain and limits |
+| --- | --- |
+| 01-RoleDefinitions | One role definition. Includes custom definitions. |
+| 02-ActiveAssignments | One assignment. Join its ID to roleAssignmentOriginId and verify principal, role and both scopes. Without a trusted match duration stays unknown. |
+| 03-EligibleAssignments | One role eligibility instance when requested. An empty file alone does not establish absence of eligibility. |
+| 04-GroupAssignments | One assignment and current direct member or a status row. No recursive traversal. Graph v1.0 may omit service principals from group members. |
+| 05-PrivilegedUsers | One observed user. Counts paths separately for active and eligible assignments. Labels are deduplicated and omit scopes. Use 02 through 04 to verify scope and overlapping paths. |
+| 06-ServicePrincipals | One observed role link per service principal, not OAuth permissions. |
+| 07-Review | Disabled users, guests, unbounded assignments, unmatched schedules and coverage notes. Investigate before taking action. |
+| 08-CollectionErrors | Collection gaps. A partial report is written and the script throws. A failed group enumeration discards that group's partial member list. |
+
+NotCollected means the option was omitted. Unknown means the value could not be established. NoExpiry requires an explicit null end date. Times are UTC. A snapshot can change between requests. Group membership is current, not a reconstruction of past access. Active and eligible counts must never be added as unique users. An account state does not establish effective access.
+
+HTML filtering and sorting cover the first 1000 rows per view by default. Change -PreviewRows from 1 to 10000. CSVs include all collected rows and prefix potential spreadsheet formulas with an apostrophe. Retry handling is bounded for 429, 502, 503 and 504. Review failed runs before retrying.
+
+## Validation
+
+~~~powershell
+pwsh -NoProfile -File ./tests/Run-Tests.ps1
+powershell.exe -NoProfile -File ./tests/Run-Tests.ps1
+~~~
+
+Offline Graph fixtures only. Tested with PowerShell 7.4.19 and Chromium. Verify Windows PowerShell 5.1, real delegated and app-only sessions, restricted visibility, role-assignable groups, PIM timing and large tenants before operational use. Compare against the Entra admin center for the same scope and time.
+
+## Microsoft references
+
+- [Role definitions](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roledefinitions?view=graph-rest-1.0)
+- [Role assignments](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignments?view=graph-rest-1.0)
+- [Assignment instances](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleassignmentscheduleinstances?view=graph-rest-1.0)
+- [Eligibility instances](https://learn.microsoft.com/en-us/graph/api/rbacapplication-list-roleeligibilityscheduleinstances?view=graph-rest-1.0)
+- [Group members and known limitations](https://learn.microsoft.com/en-us/graph/api/group-list-members?view=graph-rest-1.0)
+- [PIM requirements](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-getting-started)
