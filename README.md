@@ -20,6 +20,7 @@ The repository is organized around the following topics:
 
 ## Featured tools
 
+- [Exchange Online mailbox activity](./ExchangeOnline/Export-EXOMailboxActivity/): last recorded mailbox access, size and item count with CSV and offline HTML reports.
 - [Exchange Online message trace](./ExchangeOnline/Export-EXOMessageTrace/): V2 recipient traces and optional events with CSV exports and an offline French HTML report.
 - [Entra privileged access report](./EntraID/Export-EntraPrivilegedAccessReport/): read-only directory role inventory with optional PIM, group and user checks.
 - [Microsoft 365 license inventory](./Microsoft365/Export-M365LicenseReport/): Graph-based license assignments, service plans, eight CSV files and an offline HTML report.
