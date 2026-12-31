@@ -4,6 +4,10 @@ PowerShell scripts for Exchange Online administration and reporting.
 
 ## Scripts available
 
+### [Export-EXOMailboxActivity](./Export-EXOMailboxActivity/)
+
+Export the last recorded access, size and item count for primary mailboxes to CSV and HTML. Requires a connected Exchange Online session. See the [README](./Export-EXOMailboxActivity/README.md), [changelog](./Export-EXOMailboxActivity/CHANGELOG.md) and [offline tests](./Export-EXOMailboxActivity/tests/).
+
 ### [Export-EXOMessageTrace](./Export-EXOMessageTrace/)
 
 Export filtered Exchange Online V2 traces and optional events to CSV and a French HTML report. Requires ExchangeOnlineManagement 3.7.0 or later and the appropriate Exchange RBAC permissions. See the [README](./Export-EXOMessageTrace/README.md), [changelog](./Export-EXOMessageTrace/CHANGELOG.md) and [offline tests](./Export-EXOMessageTrace/tests/).
